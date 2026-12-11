@@ -8,6 +8,60 @@ const FROM = 'Pet de Volta <nao-responda@petdevolta.app>';
 const REPLY_TO = 'contato@petdevolta.app';
 const PRICE_CENTS = 4990;
 
+// Mesmo catálogo e mesma sincronização da função "subscription" (manter os dois iguais).
+const SUBSCRIPTION_OFFERS = {
+  mensal: { reason: 'Pet de Volta Plus — mensal', amount: 6.9, frequency: 1 },
+  anual: { reason: 'Pet de Volta Plus — anual', amount: 59.9, frequency: 12 },
+} as const;
+type Offer = keyof typeof SUBSCRIPTION_OFFERS;
+
+async function syncPreapproval(db: any, token: string, preapprovalId: string) {
+  const r = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(preapprovalId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!r.ok) return { ok: false, status: r.status };
+  const pa = await r.json();
+  const m = /^plus:([0-9a-f-]{36}):(mensal|anual):\d+$/.exec(String(pa.external_reference ?? ''));
+  if (!m) return { ok: false, reason: 'external_reference' };
+  const userId = m[1];
+  const offer = m[2] as Offer;
+  const o = SUBSCRIPTION_OFFERS[offer];
+  const ar = pa.auto_recurring ?? {};
+  if (Number(ar.transaction_amount) !== o.amount || ar.currency_id !== 'BRL' || Number(ar.frequency) !== o.frequency) {
+    return { ok: false, reason: 'termos divergentes' };
+  }
+
+  const { data: sub } = await db.from('subscriptions').select('*').eq('user_id', userId).maybeSingle();
+  if (sub?.provider_subscription_id && sub.provider_subscription_id !== pa.id && sub.mp_status === 'authorized' && pa.status !== 'authorized') {
+    return { ok: true, ignored: 'outra assinatura vigente' };
+  }
+
+  const next = pa.next_payment_date ? new Date(pa.next_payment_date).toISOString() : null;
+  const trialEnd = sub?.trial_ends_at ? new Date(sub.trial_ends_at).getTime() : 0;
+  const periodEnd = next ? new Date(Math.max(new Date(next).getTime(), trialEnd)).toISOString() : sub?.current_period_end ?? null;
+
+  const update: Record<string, unknown> = {
+    provider_subscription_id: pa.id,
+    mp_status: pa.status,
+    mp_external_reference: pa.external_reference,
+    payer_email: pa.payer_email ?? sub?.payer_email ?? null,
+    next_payment_at: next,
+  };
+  if (pa.status === 'authorized') {
+    Object.assign(update, { status: 'ativa', plan: offer, pending_plan: null, current_period_end: periodEnd });
+  } else if (pa.status === 'paused') {
+    Object.assign(update, { status: 'pausada' });
+  } else if (pa.status === 'cancelled' || pa.status === 'canceled') {
+    Object.assign(update, { status: 'cancelada', pending_plan: null });
+  } else {
+    update.pending_plan = offer;
+  }
+
+  if (sub) await db.from('subscriptions').update(update).eq('user_id', userId);
+  else await db.from('subscriptions').insert({ user_id: userId, plan: 'basico', status: 'expirada', ...update });
+  return { ok: true, status: pa.status };
+}
+
 const enc = new TextEncoder();
 async function hmacHex(secret: string, msg: string) {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -116,10 +170,27 @@ Deno.serve(async (req) => {
     if (!safeEqual(await hmacHex(secret, manifest), parts.v1)) return new Response('bad signature', { status: 401 });
   }
 
-  if (type !== 'payment' || !/^\d+$/.test(dataId)) return new Response('ignored');
-
   const token = Deno.env.get('MP_ACCESS_TOKEN');
   if (!token) return new Response('MP_ACCESS_TOKEN ausente', { status: 500 });
+
+  // Assinatura do Plus: a notificação só diz qual assinatura reler na API.
+  if (type === 'subscription_preapproval' || type === 'subscription_authorized_payment') {
+    if (!/^[0-9a-z-]{6,64}$/i.test(dataId)) return new Response('ignored');
+    let preapprovalId = dataId;
+    if (type === 'subscription_authorized_payment') {
+      const ar = await fetch(`https://api.mercadopago.com/authorized_payments/${dataId}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (ar.status === 404) return new Response('invoice not found');
+      if (!ar.ok) return new Response(`mp ${ar.status}`, { status: 502 });
+      preapprovalId = String((await ar.json())?.preapproval_id ?? '');
+      if (!preapprovalId) return new Response('no preapproval');
+    }
+    const sdb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+    const res: any = await syncPreapproval(sdb, token, preapprovalId);
+    if (!res.ok && typeof res.status === 'number' && res.status >= 500) return new Response('retry', { status: 502 });
+    return Response.json(res);
+  }
+
+  if (type !== 'payment' || !/^\d+$/.test(dataId)) return new Response('ignored');
 
   const r = await fetch(`https://api.mercadopago.com/v1/payments/${dataId}`, { headers: { Authorization: `Bearer ${token}` } });
   if (r.status === 404) return new Response('payment not found');

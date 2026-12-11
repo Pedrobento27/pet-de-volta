@@ -43,14 +43,6 @@ function buildEmail(pet: string, quando: string, lost: boolean, codigo: string) 
   return { subject, html, text };
 }
 
-function plusActive(sub: any) {
-  if (!sub) return false;
-  const now = Date.now();
-  if (sub.status === 'trial') return !!sub.trial_ends_at && new Date(sub.trial_ends_at).getTime() > now;
-  if (sub.status === 'ativa') return !sub.current_period_end || new Date(sub.current_period_end).getTime() > now;
-  return false;
-}
-
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('method not allowed', { status: 405 });
   let id: string | undefined;
@@ -67,8 +59,8 @@ Deno.serve(async (req) => {
   const { data: pet } = await db.from('pets').select('name, owner_id, lost_mode').eq('id', scan.pet_id).maybeSingle();
   if (!pet?.owner_id) return Response.json({ skipped: 'no owner' });
 
-  const { data: sub } = await db.from('subscriptions').select('status, trial_ends_at, current_period_end').eq('user_id', pet.owner_id).maybeSingle();
-  if (!plusActive(sub)) return Response.json({ skipped: 'no plus' });
+  const { data: active } = await db.rpc('plus_active', { _user: pet.owner_id });
+  if (active !== true) return Response.json({ skipped: 'no plus' });
 
   const since = new Date(Date.now() - THROTTLE_MIN * 60_000).toISOString();
   const { count } = await db.from('scans').select('id', { count: 'exact', head: true })

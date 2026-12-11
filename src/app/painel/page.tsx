@@ -52,7 +52,7 @@ export default async function PainelPage() {
       .select('id, code, status, activated_at, pet:pets(id, name, species, lost_mode)')
       .eq('owner_id', user.id)
       .order('activated_at', { ascending: false }),
-    supabase.from('subscriptions').select('plan, status, trial_ends_at').eq('user_id', user.id).maybeSingle(),
+    supabase.from('subscriptions').select('plan, status, trial_ends_at, current_period_end, mp_status').eq('user_id', user.id).maybeSingle(),
     supabase
       .from('finder_messages')
       .select('id, finder_name, finder_phone, message, lat, lng, created_at, pet:pets(name)')
@@ -60,7 +60,18 @@ export default async function PainelPage() {
       .limit(20),
   ]);
 
-  const trialEnds = sub?.trial_ends_at ? new Date(sub.trial_ends_at).toLocaleDateString('pt-BR') : null;
+  const fmtDate = (d: string) => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const now = Date.now();
+  const inTrial = !!sub?.trial_ends_at && new Date(sub.trial_ends_at).getTime() > now;
+  const paidUntil = sub?.current_period_end && new Date(sub.current_period_end).getTime() > now ? sub.current_period_end : null;
+  const subscribed = sub?.mp_status === 'authorized';
+  const planText = subscribed
+    ? `Plano Plus ${sub!.plan === 'anual' ? 'anual' : 'mensal'} ativo.`
+    : inTrial
+      ? `Plano Plus grátis até ${fmtDate(sub!.trial_ends_at!)}.`
+      : paidUntil
+        ? `Plano Plus até ${fmtDate(paidUntil)}.`
+        : 'Plano Básico: sua tag continua funcionando, sem os avisos do Plus.';
 
   return (
     <section className="section">
@@ -76,12 +87,13 @@ export default async function PainelPage() {
         </div>
 
         {sub ? (
-          <div className="alert alert-ok">
-            {sub.status === 'trial'
-              ? `Plano Plus grátis até ${trialEnds}.`
-              : sub.status === 'ativa'
-                ? 'Plano Plus ativo.'
-                : 'Plano Básico: sua tag continua funcionando.'}
+          <div className={subscribed || inTrial || paidUntil ? 'alert alert-ok' : 'alert alert-lost'}>
+            <div className="row space-between">
+              <span>{planText}</span>
+              <Link href="/assinar" className="btn btn-outline">
+                {subscribed ? 'Gerenciar assinatura' : inTrial ? 'Garantir o Plus depois do grátis' : 'Assinar o Plus'}
+              </Link>
+            </div>
           </div>
         ) : null}
 

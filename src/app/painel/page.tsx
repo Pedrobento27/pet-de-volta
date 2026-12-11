@@ -45,7 +45,7 @@ export default async function PainelPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/entrar?next=/painel');
 
-  const [{ data: profile }, { data: tags }, { data: sub }, { data: messages }] = await Promise.all([
+  const [{ data: profile }, { data: tags }, { data: sub }, { data: messages }, { data: scans }] = await Promise.all([
     supabase.from('profiles').select('full_name, whatsapp, role').eq('id', user.id).maybeSingle(),
     supabase
       .from('tags')
@@ -58,6 +58,13 @@ export default async function PainelPage() {
       .select('id, finder_name, finder_phone, message, lat, lng, created_at, pet:pets(name)')
       .order('created_at', { ascending: false })
       .limit(20),
+    // Só os escaneamentos das tags deste tutor (garantido pelo RLS).
+    supabase
+      .from('scans')
+      .select('id, scanned_at, approx_location, lat, lng, tag:tags!inner(code, owner_id), pet:pets(name)')
+      .eq('tag.owner_id', user.id)
+      .order('scanned_at', { ascending: false })
+      .limit(15),
   ]);
 
   const fmtDate = (d: string) => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
@@ -154,6 +161,37 @@ export default async function PainelPage() {
               <button className="btn btn-primary">Salvar</button>
             </form>
           </div>
+        </div>
+
+        <div className="card mt">
+          <div className="row space-between">
+            <h3 style={{ margin: 0 }}>Escaneamentos recentes</h3>
+            {!(subscribed || inTrial || paidUntil) ? <Link href="/assinar" className="small">Receber aviso na hora com o Plus</Link> : null}
+          </div>
+          <p className="muted small">Cada vez que alguém lê o QR da tag com o celular.</p>
+          {scans && scans.length > 0 ? (
+            <table>
+              <thead>
+                <tr><th>Quando</th><th>Pet</th><th>Tag</th><th>Local</th></tr>
+              </thead>
+              <tbody>
+                {scans.map((sc: any) => (
+                  <tr key={sc.id}>
+                    <td>{new Date(sc.scanned_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
+                    <td>{sc.pet?.name ?? '—'}</td>
+                    <td>{sc.tag?.code ?? '—'}</td>
+                    <td>
+                      {sc.lat && sc.lng ? (
+                        <a href={`https://www.google.com/maps?q=${sc.lat},${sc.lng}`} target="_blank" rel="noreferrer">Ver no mapa</a>
+                      ) : sc.approx_location ?? <span className="muted">não informado</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="muted">Nenhum escaneamento ainda.</p>
+          )}
         </div>
 
         <div className="card mt">

@@ -1,164 +1,142 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { requireAdmin, brl, ago, whatsLink } from './lib';
+import s from './admin.module.css';
 
-export const metadata = { title: 'Admin — Pet de Volta' };
-export const dynamic = 'force-dynamic';
+type Overview = {
+  pedidos: { para_gravar: number; gravando: number; a_caminho: number; vendas_mes: number; receita_mes_cents: number; vendas_total: number; receita_total_cents: number; abandonados_7d: number };
+  tags: { total: number; estoque: number; ativadas: number; ativadas_30d: number };
+  plus: { assinantes: number; mensal: number; anual: number; em_teste: number; teste_vencendo_7d: number; cancelados: number; mrr_cents: number };
+  uso: { tutores: number; pets: number; scans_7d: number; avisos_7d: number };
+  serie_vendas: { d: string; n: number; cents: number }[];
+  serie_scans: { d: string; n: number }[];
+  perdidos: { pet: string; desde: string; tutor: string | null; whatsapp: string | null; code: string | null }[];
+  avisos_recentes: { quando: string; pet: string; quem: string; tem_local: boolean; erro_email: string | null }[];
+};
 
-async function requireAdmin() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect('/entrar?next=/admin');
-  const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
-  return { supabase, isAdmin: profile?.role === 'admin' };
+const fmtDay = (d: string) => { const [, m, day] = d.split('-'); return `${day}/${m}`; };
+
+function Bars({ title, total, data, value, tip }: {
+  title: string; total: string; data: { d: string }[]; value: (x: any) => number; tip: (x: any) => string;
+}) {
+  const max = Math.max(1, ...data.map(value));
+  return (
+    <div className={s.chartCard}>
+      <div className={s.chartHead}><strong>{title}</strong><span>{total}</span></div>
+      <div className={s.bars} role="img" aria-label={`${title}: ${total}`}>
+        {data.map((x) => {
+          const v = value(x);
+          return (
+            <div key={x.d} className={s.barSlot} tabIndex={0}>
+              <div className={v ? s.bar : `${s.bar} ${s.barZero}`} style={v ? { height: `${Math.max(4, (v / max) * 100)}%` } : undefined} />
+              <span className={s.tip}>{fmtDay(x.d)} · {tip(x)}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className={s.axis}><span>{data[0] ? fmtDay(data[0].d) : ''}</span><span>hoje</span></div>
+    </div>
+  );
 }
 
-async function createBatch(formData: FormData) {
-  'use server';
-  const { supabase, isAdmin } = await requireAdmin();
-  if (!isAdmin) return;
-  const name = String(formData.get('name') ?? '').trim().slice(0, 60) || `Lote ${new Date().toLocaleDateString('pt-BR')}`;
-  const quantity = Math.max(1, Math.min(200, Number(formData.get('quantity') ?? 10) || 10));
-  await supabase.rpc('create_tag_batch', { _name: name, _quantity: quantity, _partner_id: null });
-  revalidatePath('/admin');
+function Kpi({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+  return (
+    <div className={s.kpi}>
+      <span className={s.kpiLabel}>{label}</span>
+      <span className={s.kpiValue}>{value}</span>
+      {hint ? <span className={s.kpiHint}>{hint}</span> : null}
+    </div>
+  );
 }
 
-async function advanceOrder(formData: FormData) {
-  'use server';
-  const { supabase, isAdmin } = await requireAdmin();
-  if (!isAdmin) return;
-  const id = String(formData.get('id') ?? '');
-  const to = String(formData.get('to') ?? '');
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !['em_producao', 'enviado'].includes(to)) return;
-  const tracking = String(formData.get('tracking') ?? '').trim().slice(0, 40);
-  await supabase.from('orders').update({ status: to, ...(tracking ? { tracking_code: tracking } : {}) }).eq('id', id);
-  revalidatePath('/admin');
-}
+export default async function AdminHome() {
+  const { supabase } = await requireAdmin();
+  const { data, error } = await supabase.rpc('admin_overview');
+  if (error || !data) return <div className="alert alert-error">Não foi possível carregar os números agora.</div>;
+  const o = data as Overview;
 
-export default async function AdminPage() {
-  const { supabase, isAdmin } = await requireAdmin();
-  if (!isAdmin) {
-    return (
-      <section className="section">
-        <div className="container narrow">
-          <h1>Acesso restrito</h1>
-          <p className="muted">Esta área é só para administradores.</p>
-          <Link href="/painel" className="btn btn-primary">Voltar para minha conta</Link>
-        </div>
-      </section>
-    );
-  }
+  const vendas30 = o.serie_vendas.reduce((a, x) => a + x.n, 0);
+  const receita30 = o.serie_vendas.reduce((a, x) => a + x.cents, 0);
+  const scans30 = o.serie_scans.reduce((a, x) => a + x.n, 0);
+  const ativacao = o.tags.total ? Math.round((o.tags.ativadas / o.tags.total) * 100) : 0;
 
-  const [{ data: batches }, { count: activeCount }, { count: totalCount }, { count: scanCount }, { data: orders }] = await Promise.all([
-    supabase.from('tag_batches').select('id, name, quantity, created_at').order('created_at', { ascending: false }).limit(50),
-    supabase.from('tags').select('id', { count: 'exact', head: true }).eq('status', 'ativada'),
-    supabase.from('tags').select('id', { count: 'exact', head: true }),
-    supabase.from('scans').select('id', { count: 'exact', head: true }),
-    supabase.from('orders').select('id, created_at, status, buyer_name, buyer_email, buyer_whatsapp, engraving_name, shipping, mp_status, tracking_code')
-      .order('created_at', { ascending: false }).limit(100),
-  ]);
-  // Esconde tentativas abandonadas (pendentes há mais de 3 dias) e falhas ao abrir o pagamento.
-  const visibleOrders = (orders ?? []).filter((o: any) =>
-    !String(o.mp_status ?? '').startsWith('erro_preferencia') &&
-    (o.status !== 'pendente' || Date.now() - new Date(o.created_at).getTime() < 3 * 864e5));
+  const tasks = [
+    { n: o.perdidos.length, title: 'Pets perdidos agora', sub: 'Fale com o tutor e ajude a divulgar', href: '#perdidos', urgent: true },
+    { n: o.pedidos.para_gravar, title: 'Pedidos para gravar', sub: 'Pagos, aguardando a gravação', href: '/admin/pedidos?status=pago', urgent: false },
+    { n: o.pedidos.gravando, title: 'Prontos para enviar', sub: 'Informe o rastreio e marque Enviado', href: '/admin/pedidos?status=em_producao', urgent: false },
+    { n: o.tags.estoque < 10 ? 1 : 0, title: 'Estoque de tags baixo', sub: `${o.tags.estoque} tags sem dono. Crie um lote novo`, href: '/admin/lotes', urgent: false },
+  ];
+  const open = tasks.filter((t) => t.n > 0);
 
   return (
-    <section className="section">
-      <div className="container">
-        <h1>Admin</h1>
-        <div className="grid grid-3 mt">
-          <div className="card"><p className="muted small">Tags criadas</p><div className="price">{totalCount ?? 0}</div></div>
-          <div className="card"><p className="muted small">Tags ativadas</p><div className="price">{activeCount ?? 0}</div></div>
-          <div className="card"><p className="muted small">Escaneamentos</p><div className="price">{scanCount ?? 0}</div></div>
+    <>
+      <div className={s.sectionTitle} style={{ marginTop: 0 }}><h2>O que fazer agora</h2></div>
+      {open.length ? (
+        <div className={s.queue}>
+          {open.map((t) => (
+            <Link key={t.title} href={t.href} className={`${s.task} ${t.urgent ? s.taskUrgent : ''}`}>
+              <span className={s.taskNum}>{t.title.startsWith('Estoque') ? '!' : t.n}</span>
+              <span className={s.taskText}><strong>{t.title}</strong><span>{t.sub}</span></span>
+            </Link>
+          ))}
         </div>
+      ) : (
+        <div className={`${s.task} ${s.taskDone}`}><span className={s.taskNum}>✓</span><span className={s.taskText}><strong>Tudo em dia</strong><span>Nenhum pedido ou pet perdido esperando por você.</span></span></div>
+      )}
 
-        <div className="grid grid-2 mt">
-          <div className="card">
-            <h3>Novo lote de tags</h3>
-            <form className="form" action={createBatch}>
-              <label>
-                Nome do lote
-                <input name="name" placeholder="Ex.: Lote piloto dezembro" maxLength={60} />
-              </label>
-              <label>
-                Quantidade (até 200 por lote)
-                <input name="quantity" type="number" min={1} max={200} defaultValue={20} />
-              </label>
-              <button className="btn btn-primary">Criar lote</button>
-            </form>
-          </div>
-          <div className="card">
-            <h3>Como gravar</h3>
-            <ol className="list">
-              <li>Crie o lote e baixe o DXF (EzCAD).</li>
-              <li>No EzCAD: importe o DXF, selecione a camada QR e aplique a hachura (preenchimento). Desligue as camadas CONTORNO (círculo de 30 mm) e REFERENCIA (código) antes de marcar.</li>
-              <li>Grave o código de cada tag no verso.</li>
-              <li>Teste cada QR em 2 celulares antes de embalar.</li>
-            </ol>
-          </div>
-        </div>
-
-        <div className="card mt">
-          <h3>Pedidos</h3>
-          {visibleOrders.length > 0 ? (
-            <table>
-              <thead><tr><th>Data</th><th>Status</th><th>Cliente</th><th>Pet</th><th>Entrega</th><th>Ação</th></tr></thead>
-              <tbody>
-                {visibleOrders.map((o: any) => {
-                  const s = o.shipping ?? {};
-                  return (
-                    <tr key={o.id}>
-                      <td>{new Date(o.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
-                      <td><span className="badge">{o.status}</span></td>
-                      <td>{o.buyer_name}<br /><span className="muted small">{o.buyer_email} · {o.buyer_whatsapp}</span></td>
-                      <td>{o.engraving_name || '—'}</td>
-                      <td className="small">{s.street}, {s.number}{s.complement ? ` - ${s.complement}` : ''}<br />{s.district} · {s.city}/{s.uf} · {s.cep}</td>
-                      <td>
-                        {o.status === 'pago' || o.status === 'em_producao' ? (
-                          <form action={advanceOrder} className="row">
-                            <input type="hidden" name="id" value={o.id} />
-                            <input type="hidden" name="to" value={o.status === 'pago' ? 'em_producao' : 'enviado'} />
-                            {o.status === 'em_producao' ? <input name="tracking" placeholder="Rastreio" maxLength={40} style={{ width: 120 }} /> : null}
-                            <button className="btn btn-outline">{o.status === 'pago' ? 'Gravando' : 'Enviado'}</button>
-                          </form>
-                        ) : o.tracking_code ? <span className="small">{o.tracking_code}</span> : null}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          ) : (
-            <p className="muted">Nenhum pedido ainda.</p>
-          )}
-        </div>
-
-        <div className="card mt">
-          <h3>Lotes</h3>
-          {batches && batches.length > 0 ? (
-            <table>
-              <thead><tr><th>Lote</th><th>Qtd.</th><th>Criado em</th><th>Arquivos</th></tr></thead>
-              <tbody>
-                {batches.map((b: any) => (
-                  <tr key={b.id}>
-                    <td>{b.name}</td>
-                    <td>{b.quantity}</td>
-                    <td>{new Date(b.created_at).toLocaleDateString('pt-BR')}</td>
-                    <td className="row">
-                      <a href={`/admin/lote/${b.id}/svg?formato=dxf`} className="btn btn-primary">DXF (EzCAD)</a>
-                      <a href={`/admin/lote/${b.id}/svg`} className="btn btn-outline">SVG</a>
-                      <a href={`/admin/lote/${b.id}/svg?formato=csv`} className="btn btn-outline">Lista CSV</a>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p className="muted">Nenhum lote ainda.</p>
-          )}
-        </div>
+      <div className={s.sectionTitle}><h2>Vendas</h2><Link href="/admin/pedidos">Ver pedidos</Link></div>
+      <div className={s.kpis}>
+        <Kpi label="Receita no mês" value={brl(o.pedidos.receita_mes_cents)} hint={`${o.pedidos.vendas_mes} tag${o.pedidos.vendas_mes === 1 ? '' : 's'} vendida${o.pedidos.vendas_mes === 1 ? '' : 's'}`} />
+        <Kpi label="Receita total" value={brl(o.pedidos.receita_total_cents)} hint={`${o.pedidos.vendas_total} venda${o.pedidos.vendas_total === 1 ? '' : 's'}`} />
+        <Kpi label="A caminho do cliente" value={o.pedidos.a_caminho} hint="Enviados, aguardando entrega" />
+        <Kpi label="Checkouts abandonados" value={o.pedidos.abandonados_7d} hint="Últimos 7 dias, sem pagamento" />
       </div>
-    </section>
+
+      <div className={s.sectionTitle}><h2>Plano Plus</h2></div>
+      <div className={s.kpis}>
+        <Kpi label="Receita recorrente (MRR)" value={brl(o.plus.mrr_cents)} hint={`${o.plus.mensal} mensal · ${o.plus.anual} anual`} />
+        <Kpi label="Assinantes" value={o.plus.assinantes} hint={o.plus.cancelados ? `${o.plus.cancelados} cancelaram` : 'Nenhum cancelamento'} />
+        <Kpi label="No período grátis" value={o.plus.em_teste} hint={`${o.plus.teste_vencendo_7d} terminam em 7 dias`} />
+        <Kpi label="Conversão do grátis" value={o.plus.assinantes + o.plus.em_teste ? `${Math.round((o.plus.assinantes / (o.plus.assinantes + o.plus.em_teste)) * 100)}%` : '—'} hint="Assinantes ÷ (assinantes + no grátis)" />
+      </div>
+
+      <div className={s.sectionTitle}><h2>Tags e uso</h2><Link href="/admin/lotes">Ver lotes</Link></div>
+      <div className={s.kpis}>
+        <Kpi label="Tags ativadas" value={`${o.tags.ativadas} de ${o.tags.total}`} hint={`${ativacao}% · ${o.tags.ativadas_30d} nos últimos 30 dias`} />
+        <Kpi label="Em estoque" value={o.tags.estoque} hint="Geradas, ainda sem dono" />
+        <Kpi label="Tutores e pets" value={`${o.uso.tutores} · ${o.uso.pets}`} hint="Contas de tutor · pets cadastrados" />
+        <Kpi label="Escaneamentos (7 dias)" value={o.uso.scans_7d} hint={`${o.uso.avisos_7d} aviso${o.uso.avisos_7d === 1 ? '' : 's'} de quem encontrou`} />
+      </div>
+
+      <div className={s.sectionTitle}><h2>Últimos 30 dias</h2></div>
+      <div className={s.charts}>
+        <Bars title="Vendas por dia" total={`${vendas30} · ${brl(receita30)}`} data={o.serie_vendas} value={(x) => x.n}
+          tip={(x) => `${x.n} venda${x.n === 1 ? '' : 's'} · ${brl(x.cents)}`} />
+        <Bars title="Escaneamentos por dia" total={`${scans30} no total`} data={o.serie_scans} value={(x) => x.n}
+          tip={(x) => `${x.n} escaneamento${x.n === 1 ? '' : 's'}`} />
+      </div>
+
+      <div className={s.sectionTitle} id="perdidos"><h2>Pets perdidos agora</h2></div>
+      <div className={s.list}>
+        {o.perdidos.length ? o.perdidos.map((p, i) => (
+          <div key={i} className={s.listRow}>
+            <div><strong>{p.pet}</strong> <span className={`${s.pill} ${s.pillDanger}`}>perdido {ago(p.desde)}</span><div className="muted small">Tutor: {p.tutor ?? '—'} · tag {p.code ?? '—'}</div></div>
+            <div className="row">
+              {p.code ? <Link className="btn btn-outline" href={`/p/${p.code}`}>Página do pet</Link> : null}
+              {whatsLink(p.whatsapp) ? <a className="btn btn-mint" href={whatsLink(p.whatsapp)!} target="_blank" rel="noreferrer">WhatsApp do tutor</a> : null}
+            </div>
+          </div>
+        )) : <div className={s.empty}>Nenhum pet marcado como perdido. 🐾</div>}
+      </div>
+
+      <div className={s.sectionTitle}><h2>Últimos avisos de quem encontrou</h2></div>
+      <div className={s.list}>
+        {o.avisos_recentes.length ? o.avisos_recentes.map((a, i) => (
+          <div key={i} className={s.listRow}>
+            <div><strong>{a.pet}</strong> · encontrado por {a.quem}<div className="muted small">{ago(a.quando)}{a.tem_local ? ' · com localização' : ''}</div></div>
+            {a.erro_email ? <span className={`${s.pill} ${s.pillDanger}`}>E-mail ao tutor falhou</span> : <span className={`${s.pill} ${s.pillOk}`}>Tutor avisado</span>}
+          </div>
+        )) : <div className={s.empty}>Nenhum aviso ainda.</div>}
+      </div>
+    </>
   );
 }

@@ -1,0 +1,86 @@
+/* Admin: navegação, indicadores, fila de tarefas e gráficos de barras simples. */
+
+.shell { padding-top: 28px; padding-bottom: 64px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.top h1 { margin: 0; font-size: 1.8rem; }
+
+.nav { display: flex; gap: 6px; padding: 5px; background: var(--sand, #f5f4fb); border-radius: 999px; overflow-x: auto; margin-bottom: 26px; }
+.navLink { padding: 9px 18px; border-radius: 999px; font-weight: 600; font-size: 0.95rem; color: #5b6275; text-decoration: none; white-space: nowrap; transition: background 0.2s, color 0.2s; }
+.navLink:hover { color: var(--indigo, #3d34b5); }
+.navActive { background: #fff; color: var(--indigo, #3d34b5); box-shadow: 0 2px 10px rgba(21, 18, 63, 0.08); }
+.count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--indigo, #3d34b5); color: #fff; font-size: 0.75rem; text-align: center; }
+
+.sectionTitle { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 34px 0 12px; }
+.sectionTitle h2 { margin: 0; font-size: 1.2rem; }
+.sectionTitle a { font-weight: 600; font-size: 0.9rem; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.kpi { background: #fff; border: 1px solid #e4e3ef; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px; }
+.kpiLabel { font-size: 0.82rem; color: #5b6275; font-weight: 600; }
+.kpiValue { font-family: var(--font-poppins), sans-serif; font-size: 1.9rem; font-weight: 800; color: #1f2433; line-height: 1.1; }
+.kpiHint { font-size: 0.8rem; color: #5b6275; }
+
+/* Fila "O que fazer agora" */
+.queue { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.task { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 16px; border: 1px solid #e4e3ef; background: #fff; text-decoration: none; color: inherit; transition: transform 0.2s, box-shadow 0.2s; }
+.task:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(21, 18, 63, 0.08); }
+.taskNum { font-family: var(--font-poppins), sans-serif; font-weight: 800; font-size: 1.7rem; color: var(--indigo, #3d34b5); min-width: 42px; }
+.taskUrgent { border-color: #f3b8b8; background: #fff6f6; }
+.taskUrgent .taskNum { color: #c62828; }
+.taskDone { opacity: 0.6; }
+.taskText strong { display: block; }
+.taskText span { font-size: 0.85rem; color: #5b6275; }
+
+/* Gráfico de barras (uma série) */
+.chartCard { background: #fff; border: 1px solid #e4e3ef; border-radius: 16px; padding: 18px 20px 14px; }
+.chartHead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 14px; }
+.chartHead strong { font-size: 1rem; }
+.chartHead span { font-size: 0.85rem; color: #5b6275; }
+.bars { display: flex; align-items: flex-end; gap: 2px; height: 130px; border-bottom: 1px solid #e4e3ef; }
+.barSlot { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.bar { width: 100%; background: var(--indigo, #3d34b5); border-radius: 4px 4px 0 0; min-height: 0; transition: opacity 0.15s; }
+.barZero { height: 2px; background: #e4e3ef; border-radius: 0; }
+.barSlot:hover .bar { opacity: 0.75; }
+.tip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: #15123f; color: #fff; font-size: 0.75rem; padding: 5px 8px; border-radius: 8px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 2; }
+.barSlot:hover .tip, .barSlot:focus .tip { opacity: 1; }
+.axis { display: flex; justify-content: space-between; font-size: 0.72rem; color: #5b6275; margin-top: 6px; }
+
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+
+/* Listas e tabelas */
+.list { background: #fff; border: 1px solid #e4e3ef; border-radius: 16px; overflow: hidden; }
+.listRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; border-top: 1px solid #efeef6; flex-wrap: wrap; }
+.listRow:first-child { border-top: 0; }
+.empty { padding: 22px 18px; color: #5b6275; }
+
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.tab { padding: 8px 14px; border-radius: 999px; border: 1px solid #e4e3ef; text-decoration: none; color: #1f2433; font-weight: 600; font-size: 0.9rem; background: #fff; }
+.tabActive { border-color: var(--indigo, #3d34b5); color: var(--indigo, #3d34b5); background: #f1f0fb; }
+
+/* Cartão de pedido */
+.orders { display: grid; gap: 12px; }
+.order { background: #fff; border: 1px solid #e4e3ef; border-radius: 16px; padding: 16px 18px; display: grid; grid-template-columns: 1.2fr 1.4fr auto; gap: 16px; align-items: center; }
+.orderMeta { font-size: 0.82rem; color: #5b6275; }
+.orderActions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.orderActions input { padding: 9px 12px; border: 1px solid #e4e3ef; border-radius: 10px; font: inherit; width: 160px; text-transform: uppercase; }
+.steps { display: flex; gap: 6px; margin-top: 8px; }
+.step { height: 5px; flex: 1; border-radius: 999px; background: #e4e3ef; }
+.stepOn { background: var(--mint, #2dd4a8); }
+
+.pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: #f1f0fb; color: var(--indigo, #3d34b5); }
+.pillWarn { background: #fff4e0; color: #8a5300; }
+.pillOk { background: #e3f8f1; color: #0d6b51; }
+.pillMuted { background: #f0f0f3; color: #5b6275; }
+.pillDanger { background: #fde8e8; color: #b3261e; }
+
+.progress { height: 8px; border-radius: 999px; background: #efeef6; overflow: hidden; min-width: 120px; }
+.progressFill { height: 100%; background: var(--mint, #2dd4a8); border-radius: 999px; }
+
+.search { display: flex; gap: 8px; margin-bottom: 14px; }
+.search input { flex: 1; padding: 11px 14px; border: 1px solid #e4e3ef; border-radius: 12px; font: inherit; }
+
+@media (max-width: 760px) {
+  .order { grid-template-columns: 1fr; }
+  .orderActions { justify-content: flex-start; }
+}

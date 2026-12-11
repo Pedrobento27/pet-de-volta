@@ -13,6 +13,13 @@ export const metadata: Metadata = {
   description:
     'Tag de metal gravada a laser com QR code. Quem encontrar seu pet escaneia e te chama no WhatsApp com a localização, sem aplicativo.',
   metadataBase: new URL('https://petdevolta.app'),
+  openGraph: {
+    title: 'Pet de Volta — Seu pet nunca anda sozinho',
+    description: 'Tag com QR code gravada a laser. Quem encontrar seu pet te chama no WhatsApp, com a localização. Sem aplicativo.',
+    siteName: 'Pet de Volta',
+    locale: 'pt_BR',
+    type: 'website',
+  },
 };
 
 export const viewport: Viewport = {

@@ -8,8 +8,8 @@ export default function Home() {
           <span className="tagline">Tag de metal gravada a laser</span>
           <h1>Seu pet nunca anda sozinho.</h1>
           <p>
-            Se ele fugir, quem encontrar escaneia a tag com o celular e você fica sabendo na hora. Sem aplicativo,
-            sem complicação.
+            Se ele fugir, quem encontrar escaneia a tag com o celular e te chama no WhatsApp ou envia a localização.
+            Sem aplicativo, sem complicação.
           </p>
           <div className="actions">
             <Link href="#planos" className="btn btn-mint">Quero a tag</Link>

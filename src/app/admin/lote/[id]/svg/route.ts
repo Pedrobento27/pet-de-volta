@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import QRCode from 'qrcode';
 import { createClient } from '@/lib/supabase/server';
 import { tagUrl } from '@/lib/tag';
+import { batchDxf } from '@/lib/dxf';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,6 +42,25 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const rows = Math.ceil(tags.length / COLS);
   const width = MARGIN * 2 + COLS * CELL_W;
   const height = MARGIN * 2 + rows * CELL_H;
+
+  if (request.nextUrl.searchParams.get('formato') === 'dxf') {
+    const dxfTags = tags.map((t, i) => {
+      const qr = QRCode.create(tagUrl(t.code), { errorCorrectionLevel: 'H' }).modules;
+      return {
+        code: t.code,
+        qr: { size: qr.size, get: (r: number, c: number) => !!qr.get(r, c) },
+        cx: MARGIN + (i % COLS) * CELL_W + CELL_W / 2,
+        cy: MARGIN + Math.floor(i / COLS) * CELL_H + TAG_DIAMETER / 2 + 2,
+      };
+    });
+    const dxf = batchDxf(dxfTags, { width, height, qrSize: QR_SIZE, tagDiameter: TAG_DIAMETER });
+    return new NextResponse(dxf, {
+      headers: {
+        'Content-Type': 'application/dxf; charset=utf-8',
+        'Content-Disposition': `attachment; filename="pet-de-volta-${slug}.dxf"`,
+      },
+    });
+  }
 
   const cells: string[] = [];
   for (let i = 0; i < tags.length; i++) {

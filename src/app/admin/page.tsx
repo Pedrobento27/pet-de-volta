@@ -91,8 +91,8 @@ export default async function AdminPage() {
           <div className="card">
             <h3>Como gravar</h3>
             <ol className="list">
-              <li>Crie o lote e baixe o SVG.</li>
-              <li>No software do laser, use só a camada preta (QR). A linha vermelha é o contorno de 30 mm e o texto azul é referência.</li>
+              <li>Crie o lote e baixe o DXF (EzCAD).</li>
+              <li>No EzCAD: importe o DXF, selecione a camada QR e aplique a hachura (preenchimento). Desligue as camadas CONTORNO (círculo de 30 mm) e REFERENCIA (código) antes de marcar.</li>
               <li>Grave o código de cada tag no verso.</li>
               <li>Teste cada QR em 2 celulares antes de embalar.</li>
             </ol>
@@ -146,7 +146,8 @@ export default async function AdminPage() {
                     <td>{b.quantity}</td>
                     <td>{new Date(b.created_at).toLocaleDateString('pt-BR')}</td>
                     <td className="row">
-                      <a href={`/admin/lote/${b.id}/svg`} className="btn btn-outline">Baixar SVG</a>
+                      <a href={`/admin/lote/${b.id}/svg?formato=dxf`} className="btn btn-primary">DXF (EzCAD)</a>
+                      <a href={`/admin/lote/${b.id}/svg`} className="btn btn-outline">SVG</a>
                       <a href={`/admin/lote/${b.id}/svg?formato=csv`} className="btn btn-outline">Lista CSV</a>
                     </td>
                   </tr>

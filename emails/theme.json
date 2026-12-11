@@ -1,0 +1,23 @@
+{
+  "_como_usar": "Mude as cores, fontes e textos aqui e rode: node emails/build.mjs. Os arquivos prontos saem em emails/dist e são colados no Supabase (Authentication > Email Templates).",
+  "marca": "Pet de Volta",
+  "slogan": "Seu pet nunca anda sozinho.",
+  "site": "https://petdevolta.app",
+  "logo": "https://petdevolta.app/logo-mark.png",
+  "suporte_email": "contato@petdevolta.app",
+  "cidade": "Belo Horizonte, MG",
+
+  "cor_primaria": "#3D34B5",
+  "cor_primaria_escura": "#15123F",
+  "cor_destaque": "#2DD4A8",
+  "cor_texto_botao": "#062A20",
+  "cor_fundo": "#F5F4FB",
+  "cor_cartao": "#FFFFFF",
+  "cor_texto": "#1F2433",
+  "cor_texto_suave": "#5B6275",
+  "cor_borda": "#E4E3EF",
+
+  "fonte_titulo": "'Poppins', 'Segoe UI', Arial, sans-serif",
+  "fonte_texto": "'Inter', 'Segoe UI', Arial, sans-serif",
+  "raio": "16px"
+}

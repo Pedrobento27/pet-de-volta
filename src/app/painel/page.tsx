@@ -1,0 +1,183 @@
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/lib/supabase/server';
+import { SPECIES_LABEL } from '@/lib/tag';
+
+export const metadata = { title: 'Minha conta — Pet de Volta' };
+export const dynamic = 'force-dynamic';
+
+async function saveProfile(formData: FormData) {
+  'use server';
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect('/entrar?next=/painel');
+  const fullName = String(formData.get('full_name') ?? '').trim().slice(0, 80);
+  const whatsapp = String(formData.get('whatsapp') ?? '').replace(/\D/g, '').slice(0, 13);
+  await supabase.from('profiles').update({ full_name: fullName || null, whatsapp: whatsapp || null }).eq('id', user.id);
+  revalidatePath('/painel');
+}
+
+async function toggleLost(formData: FormData) {
+  'use server';
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect('/entrar?next=/painel');
+  const petId = String(formData.get('pet_id') ?? '');
+  const lost = formData.get('lost') === 'true';
+  await supabase
+    .from('pets')
+    .update({ lost_mode: lost, lost_since: lost ? new Date().toISOString() : null })
+    .eq('id', petId)
+    .eq('owner_id', user.id);
+  revalidatePath('/painel');
+}
+
+function formatPhone(digits: string) {
+  if (!digits) return '';
+  if (digits.length === 11) return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+  if (digits.length === 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  return digits;
+}
+
+export default async function PainelPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect('/entrar?next=/painel');
+
+  const [{ data: profile }, { data: tags }, { data: sub }, { data: messages }] = await Promise.all([
+    supabase.from('profiles').select('full_name, whatsapp, role').eq('id', user.id).maybeSingle(),
+    supabase
+      .from('tags')
+      .select('id, code, status, activated_at, pet:pets(id, name, species, lost_mode)')
+      .eq('owner_id', user.id)
+      .order('activated_at', { ascending: false }),
+    supabase.from('subscriptions').select('plan, status, trial_ends_at').eq('user_id', user.id).maybeSingle(),
+    supabase
+      .from('finder_messages')
+      .select('id, finder_name, finder_phone, message, lat, lng, created_at, pet:pets(name)')
+      .order('created_at', { ascending: false })
+      .limit(20),
+  ]);
+
+  const trialEnds = sub?.trial_ends_at ? new Date(sub.trial_ends_at).toLocaleDateString('pt-BR') : null;
+
+  return (
+    <section className="section">
+      <div className="container">
+        <div className="row space-between">
+          <h1>Olá{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}!</h1>
+          <div className="row">
+            {profile?.role === 'admin' ? <Link href="/admin" className="btn btn-outline">Admin</Link> : null}
+            <form action="/auth/sair" method="post">
+              <button className="btn btn-outline">Sair</button>
+            </form>
+          </div>
+        </div>
+
+        {sub ? (
+          <div className="alert alert-ok">
+            {sub.status === 'trial'
+              ? `Plano Plus grátis até ${trialEnds}.`
+              : sub.status === 'ativa'
+                ? 'Plano Plus ativo.'
+                : 'Plano Básico: sua tag continua funcionando.'}
+          </div>
+        ) : null}
+
+        {!profile?.whatsapp ? (
+          <div className="alert alert-error">
+            Cadastre seu WhatsApp abaixo. Sem ele, quem encontrar seu pet não consegue te chamar.
+          </div>
+        ) : null}
+
+        <div className="grid grid-2 mt">
+          <div className="card">
+            <h3>Meus pets</h3>
+            {tags && tags.length > 0 ? (
+              <div className="grid">
+                {tags.map((t: any) => (
+                  <div key={t.id} className="card">
+                    <div className="row space-between">
+                      <strong>{t.pet?.name ?? 'Tag sem pet'}</strong>
+                      {t.pet?.lost_mode ? <span className="badge badge-lost">Perdido</span> : <span className="badge badge-ok">Em casa</span>}
+                    </div>
+                    <p className="muted small">
+                      {t.pet ? `${SPECIES_LABEL[t.pet.species] ?? ''} · ` : ''}Tag {t.code}
+                    </p>
+                    <div className="row">
+                      <Link className="btn btn-outline" href={`/p/${t.code}`}>Ver página</Link>
+                      {t.pet ? (
+                        <form action={toggleLost}>
+                          <input type="hidden" name="pet_id" value={t.pet.id} />
+                          <input type="hidden" name="lost" value={t.pet.lost_mode ? 'false' : 'true'} />
+                          <button className={t.pet.lost_mode ? 'btn btn-mint' : 'btn btn-danger'}>
+                            {t.pet.lost_mode ? 'Ele voltou para casa' : 'Meu pet fugiu'}
+                          </button>
+                        </form>
+                      ) : (
+                        <Link className="btn btn-primary" href={`/ativar?codigo=${t.code}`}>Cadastrar pet</Link>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">Você ainda não tem tags ativadas.</p>
+            )}
+            <Link href="/ativar" className="btn btn-primary mt">Ativar uma tag</Link>
+          </div>
+
+          <div className="card">
+            <h3>Meus dados</h3>
+            <form className="form" action={saveProfile}>
+              <label>
+                Nome
+                <input name="full_name" defaultValue={profile?.full_name ?? ''} maxLength={80} />
+              </label>
+              <label>
+                WhatsApp com DDD
+                <input name="whatsapp" inputMode="tel" defaultValue={formatPhone(profile?.whatsapp ?? '')} placeholder="(31) 99999-9999" />
+              </label>
+              <button className="btn btn-primary">Salvar</button>
+            </form>
+          </div>
+        </div>
+
+        <div className="card mt">
+          <h3>Avisos de quem encontrou seu pet</h3>
+          {messages && messages.length > 0 ? (
+            <table>
+              <thead>
+                <tr><th>Quando</th><th>Pet</th><th>Quem achou</th><th>Mensagem</th><th>Local</th></tr>
+              </thead>
+              <tbody>
+                {messages.map((m: any) => (
+                  <tr key={m.id}>
+                    <td>{new Date(m.created_at).toLocaleString('pt-BR')}</td>
+                    <td>{m.pet?.name ?? '—'}</td>
+                    <td>
+                      {m.finder_name}
+                      <br />
+                      <a href={`https://wa.me/55${m.finder_phone.replace(/^55/, '')}`} target="_blank" rel="noreferrer">
+                        {m.finder_phone}
+                      </a>
+                    </td>
+                    <td>{m.message ?? '—'}</td>
+                    <td>
+                      {m.lat && m.lng ? (
+                        <a href={`https://www.google.com/maps?q=${m.lat},${m.lng}`} target="_blank" rel="noreferrer">Ver no mapa</a>
+                      ) : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="muted">Nenhum aviso ainda. Tomara que continue assim.</p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -8,7 +8,6 @@ const TICKER = ['Sem aplicativo', 'Aviso pelo WhatsApp', 'Gravação a laser', '
 export default function Home() {
   return (
     <>
-      {/* HERO */}
       <section className="hero">
         <div className="orb orb-mint" aria-hidden="true" />
         <div className="orb orb-blue" aria-hidden="true" />
@@ -64,7 +63,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* TICKER */}
       <div className="ticker" aria-hidden="true">
         <div className="ticker-track">
           {[...TICKER, ...TICKER].map((t, i) => (
@@ -73,7 +71,6 @@ export default function Home() {
         </div>
       </div>
 
-      {/* NÚMEROS */}
       <section className="stats">
         <div className="container stats-grid">
           {[
@@ -90,7 +87,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* PROBLEMA */}
       <section className="section section-sand">
         <div className="container">
           <Reveal className="section-head">
@@ -114,7 +110,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* COMO FUNCIONA */}
       <section id="como-funciona" className="section section-dark">
         <div className="orb orb-center" aria-hidden="true" />
         <div className="container">
@@ -139,7 +134,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* BENEFÍCIOS */}
       <section id="beneficios" className="section">
         <div className="container split">
           <div>
@@ -176,7 +170,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* COMPARAÇÃO */}
       <section className="section section-sand">
         <div className="container narrow-lg">
           <Reveal className="section-head">
@@ -204,7 +197,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* PLANOS */}
       <section id="planos" className="section">
         <div className="container">
           <Reveal className="section-head">
@@ -241,7 +233,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* FAQ */}
       <section id="faq" className="section section-muted">
         <div className="container narrow-lg">
           <Reveal className="section-head">
@@ -252,7 +243,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* CTA FINAL */}
       <section className="cta-final">
         <div className="orb orb-mint orb-cta-a" aria-hidden="true" />
         <div className="orb orb-blue orb-cta-b" aria-hidden="true" />

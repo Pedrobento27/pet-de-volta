@@ -1,4 +1,3 @@
-// Ilustração da tag de metal com QR (desenho, não é um QR real).
 function qrCells(seed = 7) {
   const n = 21;
   const cells: [number, number][] = [];

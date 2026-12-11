@@ -5,13 +5,12 @@ import { tagUrl } from '@/lib/tag';
 
 export const dynamic = 'force-dynamic';
 
-// Medidas em milímetros
 const COLS = 5;
 const CELL_W = 36;
 const CELL_H = 42;
 const MARGIN = 10;
 const TAG_DIAMETER = 30;
-const QR_SIZE = 19; // cabe dentro de um círculo de 30 mm com folga
+const QR_SIZE = 19;
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

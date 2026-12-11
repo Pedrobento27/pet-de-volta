@@ -10,7 +10,6 @@ type Props = {
   style?: CSSProperties;
 };
 
-// Revela o conteúdo com fade + subida quando ele entra na tela.
 export default function Reveal({ children, className = '', delay = 0, as = 'div', style }: Props) {
   const ref = useRef<HTMLElement | null>(null);
 

@@ -21,7 +21,6 @@ export async function middleware(request: NextRequest) {
     },
   );
 
-  // Renova a sessão do usuário, se houver.
   await supabase.auth.getUser();
 
   return response;

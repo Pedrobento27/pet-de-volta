@@ -32,7 +32,6 @@ export default async function PetPage({ params }: { params: Promise<{ code: stri
     );
   }
 
-  // Registra o escaneamento (anônimo: guardamos só um resumo do IP)
   const h = await headers();
   const ip = (h.get('x-forwarded-for') ?? '').split(',')[0].trim();
   const ipHash = ip ? createHash('sha256').update(`pdv:${ip}`).digest('hex').slice(0, 32) : null;

@@ -214,7 +214,7 @@ export default function Home() {
                 <li>Botão para quem achou te chamar no WhatsApp</li>
                 <li>3 meses do plano Plus inclusos</li>
               </ul>
-              <span className="btn btn-primary btn-block btn-lg" aria-disabled="true">Vendas abrem em breve</span>
+              <Link href="/comprar" className="btn btn-primary btn-block btn-lg" data-mp-checkout-cta="checkout-pro">Comprar com Mercado Pago</Link>
             </Reveal>
             <Reveal className="plan plan-featured" delay={120}>
               <span className="plan-badge">Mais completo</span>

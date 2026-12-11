@@ -24,6 +24,18 @@ async function createBatch(formData: FormData) {
   revalidatePath('/admin');
 }
 
+async function advanceOrder(formData: FormData) {
+  'use server';
+  const { supabase, isAdmin } = await requireAdmin();
+  if (!isAdmin) return;
+  const id = String(formData.get('id') ?? '');
+  const to = String(formData.get('to') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !['em_producao', 'enviado'].includes(to)) return;
+  const tracking = String(formData.get('tracking') ?? '').trim().slice(0, 40);
+  await supabase.from('orders').update({ status: to, ...(tracking ? { tracking_code: tracking } : {}) }).eq('id', id);
+  revalidatePath('/admin');
+}
+
 export default async function AdminPage() {
   const { supabase, isAdmin } = await requireAdmin();
   if (!isAdmin) {
@@ -38,12 +50,18 @@ export default async function AdminPage() {
     );
   }
 
-  const [{ data: batches }, { count: activeCount }, { count: totalCount }, { count: scanCount }] = await Promise.all([
+  const [{ data: batches }, { count: activeCount }, { count: totalCount }, { count: scanCount }, { data: orders }] = await Promise.all([
     supabase.from('tag_batches').select('id, name, quantity, created_at').order('created_at', { ascending: false }).limit(50),
     supabase.from('tags').select('id', { count: 'exact', head: true }).eq('status', 'ativada'),
     supabase.from('tags').select('id', { count: 'exact', head: true }),
     supabase.from('scans').select('id', { count: 'exact', head: true }),
+    supabase.from('orders').select('id, created_at, status, buyer_name, buyer_email, buyer_whatsapp, engraving_name, shipping, mp_status, tracking_code')
+      .order('created_at', { ascending: false }).limit(100),
   ]);
+  // Esconde tentativas abandonadas (pendentes há mais de 3 dias) e falhas ao abrir o pagamento.
+  const visibleOrders = (orders ?? []).filter((o: any) =>
+    !String(o.mp_status ?? '').startsWith('erro_preferencia') &&
+    (o.status !== 'pendente' || Date.now() - new Date(o.created_at).getTime() < 3 * 864e5));
 
   return (
     <section className="section">
@@ -79,6 +97,41 @@ export default async function AdminPage() {
               <li>Teste cada QR em 2 celulares antes de embalar.</li>
             </ol>
           </div>
+        </div>
+
+        <div className="card mt">
+          <h3>Pedidos</h3>
+          {visibleOrders.length > 0 ? (
+            <table>
+              <thead><tr><th>Data</th><th>Status</th><th>Cliente</th><th>Pet</th><th>Entrega</th><th>Ação</th></tr></thead>
+              <tbody>
+                {visibleOrders.map((o: any) => {
+                  const s = o.shipping ?? {};
+                  return (
+                    <tr key={o.id}>
+                      <td>{new Date(o.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
+                      <td><span className="badge">{o.status}</span></td>
+                      <td>{o.buyer_name}<br /><span className="muted small">{o.buyer_email} · {o.buyer_whatsapp}</span></td>
+                      <td>{o.engraving_name || '—'}</td>
+                      <td className="small">{s.street}, {s.number}{s.complement ? ` - ${s.complement}` : ''}<br />{s.district} · {s.city}/{s.uf} · {s.cep}</td>
+                      <td>
+                        {o.status === 'pago' || o.status === 'em_producao' ? (
+                          <form action={advanceOrder} className="row">
+                            <input type="hidden" name="id" value={o.id} />
+                            <input type="hidden" name="to" value={o.status === 'pago' ? 'em_producao' : 'enviado'} />
+                            {o.status === 'em_producao' ? <input name="tracking" placeholder="Rastreio" maxLength={40} style={{ width: 120 }} /> : null}
+                            <button className="btn btn-outline">{o.status === 'pago' ? 'Gravando' : 'Enviado'}</button>
+                          </form>
+                        ) : o.tracking_code ? <span className="small">{o.tracking_code}</span> : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : (
+            <p className="muted">Nenhum pedido ainda.</p>
+          )}
         </div>
 
         <div className="card mt">

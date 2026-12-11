@@ -1,0 +1,36 @@
+'use client';
+
+import { useState } from 'react';
+
+const ITEMS = [
+  { q: 'Quem encontrar meu pet precisa instalar algum aplicativo?', a: 'Não. Qualquer celular com câmera lê o QR code e abre a página do seu pet na hora.' },
+  { q: 'Meu telefone fica visível para qualquer pessoa?', a: 'Não. A página nunca mostra seu número escrito. Quem encontrou toca no botão e a conversa abre direto no WhatsApp.' },
+  { q: 'A tag funciona sem a assinatura?', a: 'Sim, para sempre. Sem o Plus, a página do pet e o botão de WhatsApp continuam funcionando. O Plus soma os avisos e recursos extras.' },
+  { q: 'E se eu mudar de número?', a: 'É só atualizar na sua conta. O QR gravado continua o mesmo e passa a levar para o número novo.' },
+  { q: 'A gravação aguenta chuva e banho?', a: 'Sim. A gravação é feita a laser no metal, então não descasca nem apaga com água.' },
+  { q: 'Posso cancelar o Plus quando quiser?', a: 'Pode. Sem multa e sem fidelidade. A tag continua funcionando no plano Básico.' },
+];
+
+export default function Faq() {
+  const [open, setOpen] = useState<number | null>(0);
+  return (
+    <div className="faq">
+      {ITEMS.map((it, i) => {
+        const isOpen = open === i;
+        return (
+          <div key={it.q} className={`faq-item ${isOpen ? 'open' : ''}`}>
+            <button className="faq-q" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i)}>
+              <span>{it.q}</span>
+              <svg className="faq-chevron" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <div className="faq-a">
+              <div><p>{it.a}</p></div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

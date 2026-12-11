@@ -13,7 +13,7 @@ export default async function EntrarPage({
     <section className="section">
       <div className="container narrow">
         <h1>Entrar</h1>
-        <p className="muted">Sem senha: enviamos um código para o seu e-mail.</p>
+        <p className="muted">Bem-vindo de volta. Entre para cuidar dos seus pets.</p>
         {sp.erro ? <div className="alert alert-error">O link expirou ou é inválido. Peça um novo código.</div> : null}
         <LoginForm next={next} />
       </div>

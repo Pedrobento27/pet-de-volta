@@ -27,7 +27,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
 
   const { data: all } = await supabase
     .from('orders')
-    .select('id, created_at, paid_at, status, buyer_name, buyer_email, buyer_whatsapp, engraving_name, shipping, mp_status, tracking_code, amount_cents')
+    .select('id, created_at, paid_at, status, buyer_name, buyer_email, buyer_whatsapp, engraving_name, pet_names, quantity, shipping, mp_status, tracking_code, amount_cents')
     .order('created_at', { ascending: false })
     .limit(300);
 
@@ -75,7 +75,11 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                 </div>
                 <div className={s.orderMeta}>
                   {o.paid_at ? `Pago ${ago(o.paid_at)}` : `Criado ${dateTime(o.created_at)}`}
-                  {o.engraving_name ? ` · Pet: ${o.engraving_name}` : ''}
+                  {` · ${o.quantity ?? 1} ${(o.quantity ?? 1) > 1 ? 'tags' : 'tag'}`}
+                  {(() => {
+                    const n = (Array.isArray(o.pet_names) ? o.pet_names.filter(Boolean) : o.engraving_name ? [o.engraving_name] : []) as string[];
+                    return n.length ? ` · Gravar: ${n.join(', ')}` : '';
+                  })()}
                 </div>
                 {stageIdx >= 0 ? (
                   <div className={s.steps} aria-label={`Etapa ${stageIdx + 1} de 4`}>

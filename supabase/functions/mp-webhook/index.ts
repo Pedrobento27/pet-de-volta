@@ -6,14 +6,32 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const SITE = 'https://petdevolta.app';
 const FROM = 'Pet de Volta <nao-responda@petdevolta.app>';
 const REPLY_TO = 'contato@petdevolta.app';
-const PRICE_CENTS = 4990;
+const brl = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const kitLabel = (n: number) => (n === 1 ? 'sua Tag Pet de Volta' : n === 2 ? 'seu Kit Dupla (2 tags)' : n === 3 ? 'seu Kit Família (3 tags)' : `seu kit com ${n} tags`);
+const namesOf = (o: any) => (Array.isArray(o.pet_names) ? o.pet_names.filter(Boolean) : o.engraving_name ? [o.engraving_name] : []);
 
 // Mesmo catálogo e mesma sincronização da função "subscription" (manter os dois iguais).
-const SUBSCRIPTION_OFFERS = {
-  mensal: { reason: 'Pet de Volta Plus — mensal', amount: 6.9, frequency: 1 },
-  anual: { reason: 'Pet de Volta Plus — anual', amount: 59.9, frequency: 12 },
+// Plus por faixa de pets: mensal R$ 3,90 / 5,90 / 7,90 / 9,90 · anual (10 meses) R$ 38,90 / 58,90 / 78,90 / 98,90.
+const PLUS_PRICES = {
+  mensal: { frequency: 1, amounts: [3.9, 5.9, 7.9, 9.9] },
+  anual: { frequency: 12, amounts: [38.9, 58.9, 78.9, 98.9] },
 } as const;
-type Offer = keyof typeof SUBSCRIPTION_OFFERS;
+type Offer = keyof typeof PLUS_PRICES;
+const petsLabel = (n: number) => (n >= 4 ? '4 ou mais pets' : n === 1 ? '1 pet' : `${n} pets`);
+function plusTerms(offer: Offer, pets: number) {
+  const p = PLUS_PRICES[offer];
+  return { reason: `Pet de Volta Plus — ${offer} · ${petsLabel(pets)}`, amount: p.amounts[pets - 1], frequency: p.frequency };
+}
+// Referência: plus:{user}:{oferta}:{pets}:{ts}. A antiga (sem pets) usava os preços de lançamento.
+const LEGACY = { mensal: 6.9, anual: 59.9 } as const;
+function parseRef(ref: string) {
+  const m = /^plus:([0-9a-f-]{36}):(mensal|anual):(?:([1-4]):)?\d+$/.exec(ref);
+  if (!m) return null;
+  const offer = m[2] as Offer;
+  const pets = m[3] ? Number(m[3]) : 1;
+  const t = plusTerms(offer, pets);
+  return { userId: m[1], offer, pets, amount: m[3] ? t.amount : LEGACY[offer], frequency: t.frequency };
+}
 
 async function syncPreapproval(db: any, token: string, preapprovalId: string) {
   const r = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(preapprovalId)}`, {
@@ -21,11 +39,10 @@ async function syncPreapproval(db: any, token: string, preapprovalId: string) {
   });
   if (!r.ok) return { ok: false, status: r.status };
   const pa = await r.json();
-  const m = /^plus:([0-9a-f-]{36}):(mensal|anual):\d+$/.exec(String(pa.external_reference ?? ''));
-  if (!m) return { ok: false, reason: 'external_reference' };
-  const userId = m[1];
-  const offer = m[2] as Offer;
-  const o = SUBSCRIPTION_OFFERS[offer];
+  const ref = parseRef(String(pa.external_reference ?? ''));
+  if (!ref) return { ok: false, reason: 'external_reference' };
+  const { userId, offer, pets } = ref;
+  const o = ref;
   const ar = pa.auto_recurring ?? {};
   if (Number(ar.transaction_amount) !== o.amount || ar.currency_id !== 'BRL' || Number(ar.frequency) !== o.frequency) {
     return { ok: false, reason: 'termos divergentes' };
@@ -48,13 +65,14 @@ async function syncPreapproval(db: any, token: string, preapprovalId: string) {
     next_payment_at: next,
   };
   if (pa.status === 'authorized') {
-    Object.assign(update, { status: 'ativa', plan: offer, pending_plan: null, current_period_end: periodEnd });
+    Object.assign(update, { status: 'ativa', plan: offer, pets, amount_cents: Math.round(o.amount * 100), pending_plan: null, pending_pets: null, current_period_end: periodEnd });
   } else if (pa.status === 'paused') {
     Object.assign(update, { status: 'pausada' });
   } else if (pa.status === 'cancelled' || pa.status === 'canceled') {
-    Object.assign(update, { status: 'cancelada', pending_plan: null });
+    Object.assign(update, { status: 'cancelada', pending_plan: null, pending_pets: null });
   } else {
     update.pending_plan = offer;
+    update.pending_pets = pets;
   }
 
   if (sub) await db.from('subscriptions').update(update).eq('user_id', userId);
@@ -110,24 +128,25 @@ async function sendEmails(order: any, paymentId: string) {
   const buyer = emailShell(
     'Pedido confirmado!',
     `Pedido ${pedido}`,
-    'Recebemos seu pagamento. Sua tag vai ser gravada e enviada.',
-    `<p style="margin:0 0 16px;">Oi, ${esc(first)}! Recebemos o pagamento da sua <strong>Tag Pet de Volta</strong>. Agora ela vai ser gravada a laser e enviada para:</p>` +
+    'Recebemos seu pagamento. Agora é gravar e enviar.',
+    `<p style="margin:0 0 16px;">Oi, ${esc(first)}! Recebemos o pagamento de <strong>${esc(kitLabel(order.quantity ?? 1))}</strong>. Agora ${(order.quantity ?? 1) > 1 ? 'as tags vão' : 'ela vai'} ser gravada${(order.quantity ?? 1) > 1 ? 's' : ''} a laser e enviada${(order.quantity ?? 1) > 1 ? 's' : ''} para:</p>` +
       box([esc(endereco)]) +
-      `<p style="margin:0 0 16px;">Quando a tag chegar, escaneie o QR Code com a câmera do celular para ativar e cadastrar seu pet. Os <strong>3 meses do Plus</strong> começam a contar na ativação.</p>` +
-      `<p style="margin:0; font-size:13px; color:#5B6275;">Valor pago: R$ 49,90 · Frete grátis · Pagamento ${esc(paymentId)}</p>`,
+      `<p style="margin:0 0 16px;">Quando chegar, escaneie cada QR Code com a câmera do celular para ativar e cadastrar seu pet. Os <strong>3 meses do Plus</strong> começam a contar na ativação.</p>` +
+      `<p style="margin:0; font-size:13px; color:#5B6275;">Valor pago: ${brl(order.amount_cents)} · Frete grátis · Pagamento ${esc(paymentId)}</p>`,
     'Você recebeu este e-mail porque fez uma compra em petdevolta.app.',
   );
   const admin = emailShell(
     'Nova venda: Tag Pet de Volta',
     `Pedido ${pedido}`,
-    `${order.buyer_name} comprou uma tag.`,
+    `${order.buyer_name} comprou ${order.quantity ?? 1} tag(s).`,
     box([
       `<strong>Cliente:</strong> ${esc(order.buyer_name)}`,
       `<strong>E-mail:</strong> ${esc(order.buyer_email)}`,
       `<strong>WhatsApp:</strong> ${esc(order.buyer_whatsapp)}`,
-      order.engraving_name ? `<strong>Nome do pet:</strong> ${esc(order.engraving_name)}` : '',
+      `<strong>Tags:</strong> ${order.quantity ?? 1}`,
+      namesOf(order).length ? `<strong>Gravar:</strong> ${esc(namesOf(order).join(', '))}` : '',
       `<strong>Entrega:</strong> ${esc(endereco)}`,
-      `<strong>Valor:</strong> R$ 49,90 · pagamento ${esc(paymentId)}`,
+      `<strong>Valor:</strong> ${brl(order.amount_cents)} · pagamento ${esc(paymentId)}`,
     ].filter(Boolean)) + `<p style="margin:0;"><a href="${SITE}/admin" style="font-weight:600;">Abrir o admin</a></p>`,
     'Aviso interno de venda.',
   );
@@ -141,7 +160,7 @@ async function sendEmails(order: any, paymentId: string) {
 
   const adminTo = Deno.env.get('ADMIN_EMAIL') || 'contato.pedrobentonegocios@gmail.com';
   const [a, b] = await Promise.all([
-    send(order.buyer_email, `Pedido confirmado: sua Tag Pet de Volta (${pedido})`, buyer, `order-buyer-${order.id}`),
+    send(order.buyer_email, `Pedido confirmado: ${(order.quantity ?? 1) > 1 ? `${order.quantity} tags` : "sua tag"} Pet de Volta (${pedido})`, buyer, `order-buyer-${order.id}`),
     send(adminTo, `Nova venda: ${order.buyer_name} (${pedido})`, admin, `order-admin-${order.id}`),
   ]);
   return a.ok && b.ok ? null : `resend ${a.status}/${b.status}`;
@@ -204,7 +223,7 @@ Deno.serve(async (req) => {
   const { data: order } = await db.from('orders').select('*').eq('id', orderId).maybeSingle();
   if (!order) return new Response('order not found');
 
-  const amountOk = Math.round(Number(pay.transaction_amount) * 100) === PRICE_CENTS && pay.currency_id === 'BRL';
+  const amountOk = Math.round(Number(pay.transaction_amount) * 100) === order.amount_cents && pay.currency_id === 'BRL';
   const st = String(pay.status);
   const update: Record<string, unknown> = { payment_id: String(pay.id), mp_status: st, mp_status_detail: pay.status_detail ?? null };
 

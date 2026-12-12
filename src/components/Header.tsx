@@ -24,7 +24,7 @@ export default function Header() {
     ? [
         { href: '#como-funciona', label: 'Como funciona' },
         { href: '#beneficios', label: 'Benefícios' },
-        { href: '#planos', label: 'Planos' },
+        { href: '#planos', label: 'Kits' },
         { href: '#faq', label: 'Dúvidas' },
       ]
     : [{ href: '/', label: 'Início' }];

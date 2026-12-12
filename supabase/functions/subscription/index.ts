@@ -1,16 +1,32 @@
 // Assinatura do Plus (Mercado Pago, preapproval sem plano com status "pending").
-// Ações (sempre do tutor logado): create { offer }, status, cancel | pause | reactivate.
+// Ações (sempre do tutor logado): create { offer, pets }, status, cancel | pause | reactivate.
 // Preço, frequência e referência são definidos aqui; do navegador vem só a oferta e o e-mail do Mercado Pago.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SITE = 'https://petdevolta.app';
 const ALLOWED_ORIGINS = new Set([SITE, 'https://www.petdevolta.app', 'https://pet-de-volta.vercel.app', 'http://localhost:3000']);
 
-export const SUBSCRIPTION_OFFERS = {
-  mensal: { reason: 'Pet de Volta Plus — mensal', amount: 6.9, frequency: 1 },
-  anual: { reason: 'Pet de Volta Plus — anual', amount: 59.9, frequency: 12 },
+// Plus por faixa de pets: mensal R$ 3,90 / 5,90 / 7,90 / 9,90 · anual (10 meses) R$ 38,90 / 58,90 / 78,90 / 98,90.
+const PLUS_PRICES = {
+  mensal: { frequency: 1, amounts: [3.9, 5.9, 7.9, 9.9] },
+  anual: { frequency: 12, amounts: [38.9, 58.9, 78.9, 98.9] },
 } as const;
-type Offer = keyof typeof SUBSCRIPTION_OFFERS;
+type Offer = keyof typeof PLUS_PRICES;
+const petsLabel = (n: number) => (n >= 4 ? '4 ou mais pets' : n === 1 ? '1 pet' : `${n} pets`);
+function plusTerms(offer: Offer, pets: number) {
+  const p = PLUS_PRICES[offer];
+  return { reason: `Pet de Volta Plus — ${offer} · ${petsLabel(pets)}`, amount: p.amounts[pets - 1], frequency: p.frequency };
+}
+// Referência: plus:{user}:{oferta}:{pets}:{ts}. A antiga (sem pets) usava os preços de lançamento.
+const LEGACY = { mensal: 6.9, anual: 59.9 } as const;
+function parseRef(ref: string) {
+  const m = /^plus:([0-9a-f-]{36}):(mensal|anual):(?:([1-4]):)?\d+$/.exec(ref);
+  if (!m) return null;
+  const offer = m[2] as Offer;
+  const pets = m[3] ? Number(m[3]) : 1;
+  const t = plusTerms(offer, pets);
+  return { userId: m[1], offer, pets, amount: m[3] ? t.amount : LEGACY[offer], frequency: t.frequency };
+}
 
 const LIFECYCLE: Record<string, string> = { cancel: 'cancelled', pause: 'paused', reactivate: 'authorized' };
 
@@ -30,10 +46,10 @@ export async function syncPreapproval(db: any, token: string, preapprovalId: str
   });
   if (!r.ok) return { ok: false, status: r.status };
   const pa = await r.json();
-  const m = /^plus:([0-9a-f-]{36}):(mensal|anual):\d+$/.exec(String(pa.external_reference ?? ''));
-  if (!m) return { ok: false, reason: 'external_reference' };
-  const [, userId, offer] = m as unknown as [string, string, Offer];
-  const o = SUBSCRIPTION_OFFERS[offer];
+  const ref = parseRef(String(pa.external_reference ?? ''));
+  if (!ref) return { ok: false, reason: 'external_reference' };
+  const { userId, offer, pets } = ref;
+  const o = ref;
   const ar = pa.auto_recurring ?? {};
   if (Number(ar.transaction_amount) !== o.amount || ar.currency_id !== 'BRL' || Number(ar.frequency) !== o.frequency) {
     return { ok: false, reason: 'termos divergentes' };
@@ -57,13 +73,14 @@ export async function syncPreapproval(db: any, token: string, preapprovalId: str
     next_payment_at: next,
   };
   if (pa.status === 'authorized') {
-    Object.assign(update, { status: 'ativa', plan: offer, pending_plan: null, current_period_end: periodEnd });
+    Object.assign(update, { status: 'ativa', plan: offer, pets, amount_cents: Math.round(o.amount * 100), pending_plan: null, pending_pets: null, current_period_end: periodEnd });
   } else if (pa.status === 'paused') {
     Object.assign(update, { status: 'pausada' });
   } else if (pa.status === 'cancelled' || pa.status === 'canceled') {
-    Object.assign(update, { status: 'cancelada', pending_plan: null });
+    Object.assign(update, { status: 'cancelada', pending_plan: null, pending_pets: null });
   } else {
     update.pending_plan = offer; // pending: aguardando o tutor concluir no Mercado Pago
+    update.pending_pets = pets;
   }
 
   if (sub) await db.from('subscriptions').update(update).eq('user_id', userId);
@@ -94,7 +111,7 @@ Deno.serve(async (req) => {
   if (action === 'status') {
     if (sub?.provider_subscription_id) await syncPreapproval(db, token, sub.provider_subscription_id);
     const { data: fresh } = await db.from('subscriptions')
-      .select('plan, status, trial_ends_at, current_period_end, next_payment_at, mp_status, pending_plan')
+      .select('plan, pets, amount_cents, status, trial_ends_at, current_period_end, next_payment_at, mp_status, pending_plan, pending_pets')
       .eq('user_id', user.id).maybeSingle();
     return reply({ subscription: fresh });
   }
@@ -117,15 +134,17 @@ Deno.serve(async (req) => {
   if (action !== 'create') return reply({ error: 'Ação inválida.' }, 400);
 
   const offer = String(b.offer) as Offer;
-  if (!Object.hasOwn(SUBSCRIPTION_OFFERS, offer)) return reply({ error: 'Escolha mensal ou anual.' }, 400);
+  if (!Object.hasOwn(PLUS_PRICES, offer)) return reply({ error: 'Escolha mensal ou anual.' }, 400);
+  const pets = Number(b.pets ?? 1);
+  if (!Number.isInteger(pets) || pets < 1 || pets > 4) return reply({ error: 'Escolha quantos pets (1 a 4 ou mais).' }, 400);
   if (sub?.mp_status === 'authorized') return reply({ error: 'Você já tem o Plus ativo.' }, 409);
   if (sub?.mp_status === 'paused') return reply({ error: 'Sua assinatura está pausada. Use "Reativar" para voltar.' }, 409);
 
   const payerEmail = String(b.payerEmail ?? user.email ?? '').trim().toLowerCase().slice(0, 120);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payerEmail)) return reply({ error: 'Informe o e-mail da sua conta Mercado Pago.' }, 400);
 
-  const o = SUBSCRIPTION_OFFERS[offer];
-  const ref = `plus:${user.id}:${offer}:${Date.now()}`;
+  const o = plusTerms(offer, pets);
+  const ref = `plus:${user.id}:${offer}:${pets}:${Date.now()}`;
   // A cobrança começa quando acabam os meses grátis (se ainda houver).
   const trialEnd = sub?.trial_ends_at ? new Date(sub.trial_ends_at) : null;
   const startDate = trialEnd && trialEnd.getTime() > Date.now() + 60_000 ? trialEnd.toISOString() : undefined;
@@ -156,7 +175,7 @@ Deno.serve(async (req) => {
     return reply({ error: 'Não foi possível abrir a assinatura. Tente de novo em instantes.' }, 502);
   }
 
-  const update = { provider_subscription_id: pa.id, mp_status: pa.status, mp_external_reference: ref, pending_plan: offer, payer_email: payerEmail };
+  const update = { provider_subscription_id: pa.id, mp_status: pa.status, mp_external_reference: ref, pending_plan: offer, pending_pets: pets, payer_email: payerEmail };
   if (sub) await db.from('subscriptions').update(update).eq('user_id', user.id);
   else await db.from('subscriptions').insert({ user_id: user.id, plan: 'basico', status: 'expirada', ...update });
 

@@ -1,9 +1,15 @@
-// Checkout Pro: cria o pedido (R$ 49,90, frete grátis) e a preferência no Mercado Pago.
-// O preço e o produto são definidos aqui no servidor; do navegador vêm só os dados de entrega.
+// Checkout Pro: cria o pedido (kit de 1 a 10 tags, frete grátis) e a preferência no Mercado Pago.
+// O preço é calculado aqui no servidor; do navegador vêm só a quantidade, os nomes e a entrega.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SITE = 'https://petdevolta.app';
-const PRICE_CENTS = 4990;
+// Tag R$ 34,90 · Dupla R$ 59,90 · Família (3) R$ 79,90 · da 4ª em diante R$ 22,90 cada.
+export function kitCents(n: number) {
+  if (n === 1) return 3490;
+  if (n === 2) return 5990;
+  return 7990 + Math.max(0, n - 3) * 2290;
+}
+const kitName = (n: number) => (n === 1 ? 'Tag Pet de Volta' : n === 2 ? 'Kit Dupla Pet de Volta' : n === 3 ? 'Kit Família Pet de Volta' : `Kit ${n} tags Pet de Volta`);
 const ALLOWED_ORIGINS = new Set([SITE, 'https://www.petdevolta.app', 'https://pet-de-volta.vercel.app', 'http://localhost:3000']);
 const UFS = new Set('AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' '));
 
@@ -32,7 +38,7 @@ Deno.serve(async (req) => {
   let b: Record<string, unknown>;
   try {
     const raw = await req.text();
-    if (raw.length > 4000) return fail('Dados inválidos.');
+    if (raw.length > 6000) return fail('Dados inválidos.');
     b = JSON.parse(raw);
   } catch {
     return fail('Dados inválidos.');
@@ -41,7 +47,11 @@ Deno.serve(async (req) => {
   const name = clean(b.name, 80);
   const email = clean(b.email, 120).toLowerCase();
   const whatsapp = String(b.whatsapp ?? '').replace(/\D/g, '').slice(0, 13);
-  const petName = clean(b.petName, 20);
+  const quantity = Number(b.quantity ?? 1);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) return fail('Escolha de 1 a 10 tags.');
+  const rawNames = Array.isArray(b.petNames) ? b.petNames : [b.petName];
+  const petNames = Array.from({ length: quantity }, (_, i) => clean(rawNames[i], 20));
+  const amountCents = kitCents(quantity);
   const cep = String(b.cep ?? '').replace(/\D/g, '');
   const street = clean(b.street, 120);
   const number = clean(b.number, 20);
@@ -75,9 +85,10 @@ Deno.serve(async (req) => {
       buyer_name: name,
       buyer_email: email,
       buyer_whatsapp: whatsapp,
-      engraving_name: petName || null,
-      quantity: 1,
-      amount_cents: PRICE_CENTS,
+      engraving_name: quantity === 1 ? petNames[0] || null : null,
+      pet_names: petNames.some(Boolean) ? petNames : null,
+      quantity,
+      amount_cents: amountCents,
       status: 'pendente',
       payment_provider: 'mercadopago',
       shipping: { cep, street, number, complement, district, city, uf, metodo: 'frete_gratis' },
@@ -94,12 +105,12 @@ Deno.serve(async (req) => {
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': `pref-${order.id}` },
     body: JSON.stringify({
       items: [{
-        id: 'tag-pet-de-volta',
-        title: 'Tag Pet de Volta + 3 meses do Plus',
-        description: 'Tag de metal gravada a laser com QR Code. Frete grátis.',
+        id: `kit-${quantity}`,
+        title: `${kitName(quantity)}${quantity > 3 ? '' : quantity > 1 ? ` (${quantity} tags)` : ''} + 3 meses do Plus`,
+        description: 'Tags de metal gravadas a laser com QR Code. Frete grátis.',
         category_id: 'others',
         quantity: 1,
-        unit_price: PRICE_CENTS / 100,
+        unit_price: amountCents / 100,
         currency_id: 'BRL',
       }],
       payer: { name: first, surname: rest.join(' '), email },

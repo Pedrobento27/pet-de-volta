@@ -1,7 +1,25 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import Reveal from '@/components/Reveal';
 import TagVisual from '@/components/TagVisual';
 import Faq from '@/components/Faq';
+import HeroVideo from '@/components/home/HeroVideo';
+import DecodeCode from '@/components/home/DecodeCode';
+import Offers from '@/components/home/Offers';
+import { PHOTOS } from '@/lib/media';
+import s from './home.module.css';
+
+const ArrowIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+);
+
+// Quadradinhos do QR que o "laser" acende (padrão fixo 9x9, com os 3 cantos de leitura).
+const LASER = Array.from({ length: 81 }, (_, i) => {
+  const x = i % 9, y = Math.floor(i / 9);
+  const finder = (x < 3 && y < 3) || (x > 5 && y < 3) || (x < 3 && y > 5);
+  const on = finder ? !(x % 6 === 1 && y % 6 === 1) : (x * 7 + y * 11 + x * y) % 3 !== 0;
+  return { on, d: `${(y * 9 + (y % 2 ? 8 - x : x)) * 40}ms` };
+});
 
 const TICKER = ['Sem aplicativo', 'Aviso pelo WhatsApp', 'Gravação a laser', 'Telefone protegido', 'Localização em 1 toque', 'Funciona para sempre'];
 
@@ -9,28 +27,30 @@ export default function Home() {
   return (
     <>
       <section className="hero">
+        <HeroVideo />
         <div className="orb orb-mint" aria-hidden="true" />
         <div className="orb orb-blue" aria-hidden="true" />
-        <div className="container hero-grid">
+        <div className={`container hero-grid ${s.heroAbove}`}>
           <div className="hero-copy">
-            <span className="pill fade-up">Tag de metal com QR code, gravada a laser</span>
+            <span className="pill fade-up">Tag de metal com QR code, gravada a laser em BH</span>
             <h1 className="fade-up" style={{ animationDelay: '80ms' }}>
               Seu pet nunca <span className="text-gradient">anda sozinho.</span>
             </h1>
             <p className="hero-lead fade-up" style={{ animationDelay: '160ms' }}>
               Se ele fugir, quem encontrar escaneia a tag com o celular e te chama no WhatsApp com a localização. Sem
-              aplicativo, sem complicação.
+              aplicativo. Uma tag para cada pet da casa.
             </p>
             <div className="hero-actions fade-up" style={{ animationDelay: '240ms' }}>
-              <a href="#planos" className="btn btn-mint btn-lg btn-glow">
-                Proteger meu pet
-                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+              <a href="#planos" className={`btn btn-mint btn-lg btn-glow ${s.shine}`}>
+                Escolher meu kit
+                <ArrowIcon />
               </a>
               <a href="#como-funciona" className="btn btn-ghost btn-lg">Ver como funciona</a>
             </div>
-            <ul className="hero-checks fade-up" style={{ animationDelay: '320ms' }}>
-              <li>Ativa em 2 minutos</li>
-              <li>3 meses de Plus grátis</li>
+            <ul className={`fade-up ${s.trustRow}`} style={{ animationDelay: '320ms' }}>
+              <li>Frete grátis</li>
+              <li>3 meses de Plus</li>
+              <li>Pix ou cartão em até 3x</li>
             </ul>
           </div>
 
@@ -49,15 +69,24 @@ export default function Home() {
                 <div className="ps-note">Leva menos de 30 segundos</div>
               </div>
             </div>
-            <TagVisual className="hero-tag float" />
-            <div className="wa-card float" style={{ animationDelay: '1s' }}>
-              <div className="wa-head">
-                <span className="wa-icon" aria-hidden="true">
+            <div className={`${s.scanWrap} float`} style={{ animationDelay: '0.5s' }}>
+              <TagVisual />
+              <div className={s.scanBox} aria-hidden="true">
+                <span className={s.corner} /><span className={s.corner} /><span className={s.corner} /><span className={s.corner} />
+                <span className={s.scanLine} />
+              </div>
+            </div>
+            <div className={s.toast} role="img" aria-label="Mensagem no WhatsApp: Encontrei a Luna pela tag Pet de Volta. Estou na Praça da Liberdade, BH">
+              <div className={s.toastHead}>
+                <span className={s.toastIcon} aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="16" height="16"><path fill="#fff" d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z" /></svg>
                 </span>
-                <div><strong>WhatsApp</strong><span>agora</span></div>
+                <div><strong>WhatsApp</strong><small>agora</small></div>
               </div>
-              <p>Encontrei a Luna pela tag Pet de Volta. Estou aqui: Praça da Liberdade, BH</p>
+              <div className={s.toastBody}>
+                <span className={s.dots} aria-hidden="true"><i /><i /><i /></span>
+                <p className={s.msg}>Encontrei a Luna pela tag Pet de Volta. Estou aqui: Praça da Liberdade, BH 📍</p>
+              </div>
             </div>
           </div>
         </div>
@@ -118,18 +147,40 @@ export default function Home() {
             <h2>3 passos. <span className="text-gradient">Ele volta para casa.</span></h2>
           </Reveal>
           <div className="steps">
-            <div className="steps-line" aria-hidden="true" />
-            {[
-              ['Receba a tag', 'Tag de metal com QR code gravado a laser, pronta para a coleira.'],
-              ['Ative em 2 minutos', 'Escaneie, entre com seu e-mail e cadastre a foto e os dados do pet.'],
-              ['Fique tranquilo', 'Quem achar escaneia e te chama no WhatsApp, com a localização.'],
-            ].map(([t, d], i) => (
-              <Reveal key={t} delay={i * 140} className="step">
-                <div className="step-circle">{i + 1}</div>
-                <h3>{t}</h3>
-                <p>{d}</p>
-              </Reveal>
-            ))}
+            <div className="steps-line" aria-hidden="true" style={{ top: 64 }} />
+            <Reveal delay={0} className={`step ${s.stepGate}`}>
+              <div className={s.stepVisual} aria-hidden="true">
+                <span className={s.stepNum}>1</span>
+                <div className={s.laser}>
+                  {LASER.map((c, i) => (
+                    <span key={i} className={`${s.cell} ${c.on ? s.cellOn : ''}`} style={c.on ? ({ '--d': c.d } as React.CSSProperties) : undefined} />
+                  ))}
+                </div>
+                <span className={s.laserHead} />
+                <span className={s.stepCaption}>LASER 20W · FIBRA · gravando…</span>
+              </div>
+              <h3>Receba a tag</h3>
+              <p>Tag de metal com QR code gravado a laser aqui em BH, pronta para a coleira.</p>
+            </Reveal>
+            <Reveal delay={140} className={`step ${s.stepGate}`}>
+              <div className={s.stepVisual} aria-hidden="true">
+                <span className={s.stepNum}>2</span>
+                <DecodeCode />
+              </div>
+              <h3>Ative em 2 minutos</h3>
+              <p>Escaneie, entre com seu e-mail e cadastre a foto e os dados de cada pet.</p>
+            </Reveal>
+            <Reveal delay={280} className={`step ${s.stepGate}`}>
+              <div className={s.stepVisual} aria-hidden="true">
+                <div className={s.radar} />
+                <span className={s.stepNum}>3</span>
+                <span className={s.ring} /><span className={s.ring} /><span className={s.ring} />
+                <div className={s.pin} />
+                <span className={s.stepCaption}>-19.9320, -43.9380</span>
+              </div>
+              <h3>Fique tranquilo</h3>
+              <p>Quem achar escaneia e te chama no WhatsApp, com a localização.</p>
+            </Reveal>
           </div>
         </div>
       </section>
@@ -197,37 +248,24 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="planos" className="section">
+      <Offers />
+
+      <section className="section">
         <div className="container">
           <Reveal className="section-head">
-            <span className="eyebrow">Planos</span>
-            <h2>Uma tag, para sempre. Com 3 meses de Plus grátis.</h2>
-            <p className="muted">A tag nunca para de funcionar. O Plus soma avisos e recursos para encontrar seu pet mais rápido.</p>
+            <span className="eyebrow">Para a família toda</span>
+            <h2>Para cachorro, gato e para quem ama os dois.</h2>
+            <p className="muted">A tag de 30 mm cabe na coleira do gato e na do cachorro grande.</p>
           </Reveal>
-          <div className="plans">
-            <Reveal className="plan lift" delay={0}>
-              <h3>Tag Pet de Volta</h3>
-              <div className="plan-price"><small>R$</small>49,90<small>único</small></div>
-              <ul className="checks">
-                <li>Tag de metal gravada a laser</li>
-                <li>Página do pet ao escanear, para sempre</li>
-                <li>Botão para quem achou te chamar no WhatsApp</li>
-                <li>3 meses do plano Plus inclusos</li>
-              </ul>
-              <Link href="/comprar" className="btn btn-primary btn-block btn-lg" data-mp-checkout-cta="checkout-pro">Comprar com Mercado Pago</Link>
+          <div className={s.gallery}>
+            <Reveal className={`${s.photo} ${s.gWide}`}>
+              <Image src={PHOTOS.casal.src} alt={PHOTOS.casal.alt} fill sizes="(max-width: 960px) 100vw, 600px" />
             </Reveal>
-            <Reveal className="plan plan-featured" delay={120}>
-              <span className="plan-badge">Mais completo</span>
-              <h3>Plus</h3>
-              <div className="plan-price"><small>R$</small>6,90<small>/mês</small></div>
-              <p className="plan-sub">ou R$ 59,90 por ano, depois dos 3 meses grátis</p>
-              <ul className="checks">
-                <li>Aviso na hora quando a tag é escaneada</li>
-                <li>Localização de quem encontrou</li>
-                <li>Modo pet perdido</li>
-                <li>Tag de reposição por ano</li>
-              </ul>
-              <Link href="/ativar" className="btn btn-mint btn-block btn-lg">Já tenho a tag</Link>
+            <Reveal delay={100} className={`${s.photo} ${s.gTall}`}>
+              <Image src={PHOTOS.manta.src} alt={PHOTOS.manta.alt} fill sizes="(max-width: 960px) 50vw, 300px" />
+            </Reveal>
+            <Reveal delay={200} className={`${s.photo} ${s.gTall}`}>
+              <Image src={PHOTOS.filhote.src} alt={PHOTOS.filhote.alt} fill sizes="(max-width: 960px) 50vw, 300px" />
             </Reveal>
           </div>
         </div>
@@ -247,19 +285,20 @@ export default function Home() {
         <div className="orb orb-mint orb-cta-a" aria-hidden="true" />
         <div className="orb orb-blue orb-cta-b" aria-hidden="true" />
         <Reveal className="container cta-inner">
-          <h2>Não espere o susto acontecer. <span className="text-gradient">Proteja seu pet hoje.</span></h2>
-          <p>Em 2 minutos seu pet está cadastrado e protegido.</p>
+          <h2>Não espere o susto acontecer. <span className="text-gradient">Proteja todos hoje.</span></h2>
+          <p>Gravada a laser em Belo Horizonte e enviada com frete grátis.</p>
           <div className="hero-actions center">
-            <a href="#planos" className="btn btn-mint btn-lg btn-glow">Quero a tag</a>
+            <a href="#planos" className={`btn btn-mint btn-lg btn-glow ${s.shine}`}>Escolher meu kit <ArrowIcon /></a>
             <Link href="/ativar" className="btn btn-ghost btn-lg">Já tenho a tag</Link>
           </div>
           <div className="trust">
-            {['Telefone protegido', 'Pagamento seguro', 'Suporte humano', 'Feito em BH'].map((t) => (
+            {['Frete grátis', 'Pix ou cartão em até 3x', 'Telefone protegido', 'Feito em BH'].map((t) => (
               <span key={t}>{t}</span>
             ))}
           </div>
         </Reveal>
       </section>
+      <div className={s.stickySpacer} />
     </>
   );
 }

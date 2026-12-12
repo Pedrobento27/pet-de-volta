@@ -3,14 +3,20 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { PLUS_TIERS, brl, tierFor } from '@/lib/pricing';
 
 type Sub = {
-  plan: string; status: string; trial_ends_at: string | null; current_period_end: string | null;
-  next_payment_at: string | null; mp_status: string | null; pending_plan: string | null;
+  plan: string; pets?: number | null; amount_cents?: number | null; status: string; trial_ends_at: string | null; current_period_end: string | null;
+  next_payment_at: string | null; mp_status: string | null; pending_plan: string | null; pending_pets?: number | null;
 } | null;
 
 const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '');
-const PLAN_LABEL: Record<string, string> = { mensal: 'mensal (R$ 6,90/mês)', anual: 'anual (R$ 59,90/ano)' };
+function planLabel(sub: NonNullable<Sub>) {
+  const per = sub.plan === 'anual' ? 'ano' : 'mês';
+  const t = tierFor(sub.pets ?? 1);
+  const value = sub.amount_cents != null ? brl(sub.amount_cents) : brl(sub.plan === 'anual' ? t.anual : t.mensal);
+  return `${sub.plan === 'anual' ? 'anual' : 'mensal'} para ${t.label} (${value}/${per})`;
+}
 
 async function call(body: Record<string, unknown>) {
   const supabase = createClient();
@@ -29,9 +35,11 @@ async function call(body: Record<string, unknown>) {
   return data;
 }
 
-export default function SubscribePanel({ initial, email, returned }: { initial: Sub; email: string; returned: boolean }) {
+export default function SubscribePanel({ initial, email, returned, petCount = 0 }: { initial: Sub; email: string; returned: boolean; petCount?: number }) {
   const [sub, setSub] = useState<Sub>(initial);
   const [offer, setOffer] = useState<'anual' | 'mensal'>('anual');
+  const [pets, setPets] = useState(Math.min(Math.max(initial?.pending_pets ?? petCount, 1), 4));
+  const tier = tierFor(pets);
   const [payerEmail, setPayerEmail] = useState(email);
   const [busy, setBusy] = useState<string | null>(returned ? 'sync' : null);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +72,7 @@ export default function SubscribePanel({ initial, email, returned }: { initial: 
     setBusy('create');
     setError(null);
     try {
-      const data = await call({ action: 'create', offer, payerEmail });
+      const data = await call({ action: 'create', offer, pets, payerEmail });
       window.location.href = data.init_point;
     } catch (err: any) {
       setError(err.message);
@@ -96,7 +104,7 @@ export default function SubscribePanel({ initial, email, returned }: { initial: 
       {mp === 'authorized' ? (
         <>
           <div className="alert alert-ok">
-            <strong>Plus ativo</strong>, plano {PLAN_LABEL[sub!.plan] ?? sub!.plan}.
+            <strong>Plus ativo</strong>, plano {planLabel(sub!)}.
             {inTrial ? ` A primeira cobrança é em ${fmt(sub!.trial_ends_at)}, quando acabam os meses grátis.` : sub?.next_payment_at ? ` Próxima cobrança em ${fmt(sub.next_payment_at)}.` : ''}
           </div>
           {confirmCancel ? (
@@ -141,13 +149,26 @@ export default function SubscribePanel({ initial, email, returned }: { initial: 
             </p>
           ) : null}
 
+          <div>
+            <strong style={{ display: 'block', marginBottom: 8 }}>Quantos pets na casa?</strong>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }} role="group" aria-label="Quantidade de pets">
+              {PLUS_TIERS.map((t) => (
+                <button key={t.pets} type="button" aria-pressed={pets === t.pets} onClick={() => setPets(t.pets)}
+                  className="card" style={{ cursor: 'pointer', padding: '10px 6px', textAlign: 'center', font: 'inherit', color: 'inherit', borderColor: pets === t.pets ? 'var(--indigo)' : undefined, borderWidth: pets === t.pets ? 2 : 1 }}>
+                  <strong style={{ fontSize: '0.92rem' }}>{t.label}</strong>
+                </button>
+              ))}
+            </div>
+            {petCount > 0 ? <span className="muted small">Você tem {petCount} {petCount === 1 ? 'pet cadastrado' : 'pets cadastrados'}.</span> : null}
+          </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             {(['anual', 'mensal'] as const).map((o) => (
               <label key={o} className="card" style={{ cursor: 'pointer', borderColor: offer === o ? 'var(--mint)' : undefined, borderWidth: offer === o ? 2 : 1 }}>
                 <input type="radio" name="offer" value={o} checked={offer === o} onChange={() => setOffer(o)} style={{ marginRight: 8 }} />
                 <strong>{o === 'anual' ? 'Anual' : 'Mensal'}</strong>
-                <div className="price" style={{ fontSize: '1.6rem' }}>{o === 'anual' ? 'R$ 59,90' : 'R$ 6,90'}</div>
-                <span className="muted small">{o === 'anual' ? 'por ano · economize 28%' : 'por mês'}</span>
+                <div className="price" style={{ fontSize: '1.6rem' }}>{brl(o === 'anual' ? tier.anual : tier.mensal)}</div>
+                <span className="muted small">{o === 'anual' ? 'por ano · 2 meses grátis' : 'por mês'}</span>
               </label>
             ))}
           </div>

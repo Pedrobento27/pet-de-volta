@@ -2,15 +2,31 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { MAX_TAGS, brl, kitCents, kitName, kitSavings } from '@/lib/pricing';
 
 const two: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 };
 const cepRow: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12 };
 const numRow: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12 };
 const cityRow: React.CSSProperties = { display: 'grid', gridTemplateColumns: '3fr 1fr', gap: 12 };
 
-export default function BuyForm() {
+const OPTIONS = [
+  { n: 1, label: '1 tag' },
+  { n: 2, label: 'Dupla' },
+  { n: 3, label: 'Família' },
+  { n: 4, label: '4 ou mais' },
+];
+
+const optStyle = (on: boolean): React.CSSProperties => ({
+  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '12px 6px', borderRadius: 16, cursor: 'pointer',
+  border: on ? '2px solid var(--indigo)' : '1px solid var(--border)', background: on ? 'rgba(61, 52, 181, 0.06)' : '#fff',
+  font: 'inherit', color: 'inherit', minHeight: 64,
+});
+
+export default function BuyForm({ initialQty = 1 }: { initialQty?: number }) {
+  const [qty, setQty] = useState(initialQty);
+  const [names, setNames] = useState<string[]>(Array(MAX_TAGS).fill(''));
   const [f, setF] = useState({
-    name: '', email: '', whatsapp: '', petName: '',
+    name: '', email: '', whatsapp: '',
     cep: '', street: '', number: '', complement: '', district: '', city: '', uf: '',
   });
   const [busy, setBusy] = useState(false);
@@ -49,7 +65,7 @@ export default function BuyForm() {
           apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
           ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
         },
-        body: JSON.stringify(f),
+        body: JSON.stringify({ ...f, quantity: qty, petNames: names.slice(0, qty) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.init_point) throw new Error(data.error || 'Não foi possível abrir o pagamento.');
@@ -64,13 +80,42 @@ export default function BuyForm() {
     <form className="form" onSubmit={submit}>
       {error ? <div className="alert alert-error">{error}</div> : null}
 
-      <h3 style={{ margin: '4px 0 0' }}>Seus dados</h3>
+      <h3 style={{ margin: '4px 0 0' }}>Quantos pets?</h3>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }} role="group" aria-label="Quantidade de tags">
+        {OPTIONS.map((o) => {
+          const on = o.n === 4 ? qty >= 4 : qty === o.n;
+          return (
+            <button key={o.n} type="button" aria-pressed={on} style={optStyle(on)} onClick={() => setQty(o.n === 4 ? Math.max(4, qty) : o.n)}>
+              <strong style={{ fontSize: '0.95rem' }}>{o.label}</strong>
+              <span className="muted small">{o.n === 4 ? 'a partir de ' + brl(kitCents(4)) : brl(kitCents(o.n))}</span>
+            </button>
+          );
+        })}
+      </div>
+      {qty >= 4 ? (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+          <button type="button" className="btn btn-outline btn-sm" aria-label="Menos uma tag" onClick={() => setQty((q) => Math.max(4, q - 1))} disabled={qty <= 4}>−</button>
+          <strong aria-live="polite">{qty} tags</strong>
+          <button type="button" className="btn btn-outline btn-sm" aria-label="Mais uma tag" onClick={() => setQty((q) => Math.min(MAX_TAGS, q + 1))} disabled={qty >= MAX_TAGS}>+</button>
+        </div>
+      ) : null}
+
+      <div style={{ display: 'grid', gridTemplateColumns: qty > 1 ? '1fr 1fr' : '1fr', gap: 12 }}>
+        {Array.from({ length: qty }, (_, i) => (
+          <label key={i}>
+            {qty > 1 ? `Nome do pet ${i + 1}` : 'Nome do pet'} <span className="muted small">(gravado no verso, opcional)</span>
+            <input value={names[i]} maxLength={20} placeholder={['Ex.: Luna', 'Ex.: Thor', 'Ex.: Mel', 'Ex.: Bob'][i % 4]}
+              onChange={(e) => { const v = e.target.value; setNames((a) => a.map((x, j) => (j === i ? v : x))); }} />
+          </label>
+        ))}
+      </div>
+
+      <h3 style={{ margin: '12px 0 0' }}>Seus dados</h3>
       <label>Nome completo<input required value={f.name} onChange={set('name')} autoComplete="name" maxLength={80} /></label>
       <div style={two}>
         <label>E-mail<input required type="email" value={f.email} onChange={set('email')} autoComplete="email" maxLength={120} /></label>
         <label>WhatsApp com DDD<input required inputMode="tel" value={f.whatsapp} onChange={set('whatsapp')} autoComplete="tel" placeholder="(31) 99999-9999" maxLength={20} /></label>
       </div>
-      <label>Nome do pet <span className="muted small">(opcional)</span><input value={f.petName} onChange={set('petName')} maxLength={20} placeholder="Ex.: Luna" /></label>
 
       <h3 style={{ margin: '12px 0 0' }}>Entrega <span className="muted small">· frete grátis</span></h3>
       <div style={cepRow}>
@@ -87,9 +132,15 @@ export default function BuyForm() {
         <label>UF<input required value={f.uf} onChange={(e) => setF((s) => ({ ...s, uf: e.target.value.toUpperCase() }))} autoComplete="address-level1" maxLength={2} /></label>
       </div>
 
-      <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-        <span>Total <span className="muted small">(frete grátis)</span></span>
-        <strong style={{ fontSize: '1.4rem', color: 'var(--indigo)' }}>R$ 49,90</strong>
+      <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 8 }}>
+        <span>
+          <strong>{kitName(qty)}</strong> · {qty} {qty > 1 ? 'tags' : 'tag'}
+          <br />
+          <span className="muted small">
+            Frete grátis · 3 meses de Plus{kitSavings(qty) > 0 ? ` · você economiza ${brl(kitSavings(qty))}` : ''}
+          </span>
+        </span>
+        <strong style={{ fontSize: '1.4rem', color: 'var(--indigo)', whiteSpace: 'nowrap' }}>{brl(kitCents(qty))}</strong>
       </div>
 
       <button className="btn btn-mint btn-block btn-lg" data-mp-checkout-cta="checkout-pro" disabled={busy}>

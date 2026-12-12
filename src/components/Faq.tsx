@@ -6,6 +6,7 @@ const ITEMS = [
   { q: 'Quem encontrar meu pet precisa instalar algum aplicativo?', a: 'Não. Qualquer celular com câmera lê o QR code e abre a página do seu pet na hora.' },
   { q: 'Meu telefone fica visível para qualquer pessoa?', a: 'Não. A página nunca mostra seu número escrito. Quem encontrou toca no botão e a conversa abre direto no WhatsApp.' },
   { q: 'A tag funciona sem a assinatura?', a: 'Sim, para sempre. Sem o Plus, a página do pet e o botão de WhatsApp continuam funcionando. O Plus soma os avisos e recursos extras.' },
+  { q: 'Tenho mais de um pet. Preciso de um Plus para cada?', a: 'Não. Um Plus cobre a casa toda, e o preço por pet cai: R$ 3,90 por mês com 1 pet, R$ 5,90 com 2, R$ 7,90 com 3 e R$ 9,90 com 4 ou mais. Cada pet ganha a própria tag, com o nome dele gravado.' },
   { q: 'E se eu mudar de número?', a: 'É só atualizar na sua conta. O QR gravado continua o mesmo e passa a levar para o número novo.' },
   { q: 'A gravação aguenta chuva e banho?', a: 'Sim. A gravação é feita a laser no metal, então não descasca nem apaga com água.' },
   { q: 'Posso cancelar o Plus quando quiser?', a: 'Pode. Sem multa e sem fidelidade. A tag continua funcionando no plano Básico.' },

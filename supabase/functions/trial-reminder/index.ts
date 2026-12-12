@@ -30,7 +30,7 @@ function buildEmail(kind: '7d' | '1d', endsAt: string, petName: string | null) {
     p('<strong>O que o Plus faz por você:</strong>'),
     list(['Aviso na hora quando alguém escaneia a tag', 'Modo pet perdido com alerta em destaque', 'Uma tag de reposição por ano']),
     btn(`${SITE}/assinar`, 'Continuar com o Plus'),
-    p('<strong>R$ 59,90 por ano</strong> (economize 28%) ou R$ 6,90 por mês. Cancele quando quiser.', ' text-align:center;'),
+    p('A partir de <strong>R$ 3,90 por mês</strong> (ou R$ 38,90 por ano). Um Plus só para a casa toda, e quanto mais pets, menos por pet. Cancele quando quiser.', ' text-align:center;'),
     p(`Se preferir não assinar, tudo bem: a tag continua funcionando para sempre no plano Básico, e quem encontrar ${pet} ainda consegue te chamar no WhatsApp.`, ` font-size:13px; color:${TS};`),
   ].join('\n');
 
@@ -46,7 +46,7 @@ function buildEmail(kind: '7d' | '1d', endsAt: string, petName: string | null) {
 <tr><td class="px" style="padding:32px 40px 36px; font-family:${fx}; font-size:16px; line-height:1.6; color:${TX};">${body}</td></tr></table></td></tr>
 <tr><td align="center" class="px" style="padding:24px 40px 0; font-family:${fx}; font-size:12px; line-height:1.6; color:${TS};"><div style="font-family:${ft}; font-weight:700; font-size:13px; color:${P};">Seu pet nunca anda sozinho.</div><div style="margin-top:6px;">Você recebeu este e-mail porque ativou uma tag Pet de Volta com 3 meses de Plus grátis.</div><div style="margin-top:6px;">Pet de Volta · Belo Horizonte, MG · <a href="mailto:${REPLY_TO}" style="color:${TS};">${REPLY_TO}</a></div></td></tr>
 </table></td></tr></table></body></html>`;
-  const text = `${title} (${data}).\nAssine para manter os avisos: ${SITE}/assinar\nR$ 59,90/ano ou R$ 6,90/mês. A tag continua funcionando no plano Básico.`;
+  const text = `${title} (${data}).\nAssine para manter os avisos: ${SITE}/assinar\nA partir de R$ 3,90/mês ou R$ 38,90/ano, um Plus para a casa toda. A tag continua funcionando no plano Básico.`;
   return { subject: petName ? `${title}: mantenha ${petName} protegido` : title, html, text };
 }
 

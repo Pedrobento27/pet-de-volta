@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
-import { Inter, Poppins } from 'next/font/google';
+import { Inter, Bricolage_Grotesque } from 'next/font/google';
 import Header from '@/components/Header';
 import { Logo } from '@/components/Logo';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
-const poppins = Poppins({ subsets: ['latin'], weight: ['600', '700', '800', '900'], variable: '--font-poppins', display: 'swap' });
+// Fonte de títulos da marca: Bricolage Grotesque. Usa a variável --font-poppins, que o CSS global já aplica nos títulos.
+const display = Bricolage_Grotesque({ subsets: ['latin'], weight: ['600', '700', '800'], variable: '--font-poppins', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'Pet de Volta — Seu pet nunca anda sozinho',
@@ -28,7 +29,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${inter.variable} ${poppins.variable}`}>
+    <html lang="pt-BR" className={`${inter.variable} ${display.variable}`}>
       <body>
         <Header />
         <main>{children}</main>
@@ -41,7 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div>
               <h4>Produto</h4>
               <Link href="/#como-funciona">Como funciona</Link>
-              <Link href="/#planos">Planos</Link>
+              <Link href="/#planos">Kits e preços</Link>
               <Link href="/#faq">Dúvidas</Link>
             </div>
             <div>

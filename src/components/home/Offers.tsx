@@ -107,7 +107,7 @@ export default function Offers() {
           <div ref={plusRef} className={`${s.photo} ${s.plusPhoto}`}>
             <Image src={PHOTOS.plus.src} alt={PHOTOS.plus.alt} fill sizes="(max-width: 960px) 100vw, 560px" />
             {plusVideo ? (
-              <video className={s.photoVideo} src={PLUS_VIDEO} poster={PHOTOS.plus.src} muted loop playsInline autoPlay preload="auto"
+              <video style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} src={PLUS_VIDEO} poster={PHOTOS.plus.src} muted loop playsInline autoPlay preload="auto"
                 aria-hidden="true" onError={() => setPlusVideo(false)} />
             ) : null}
             <div className={s.plusRadar} aria-hidden="true">

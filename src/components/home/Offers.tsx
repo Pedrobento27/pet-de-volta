@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { KITS, PLUS_TIERS, EXTRA_TAG_CENTS, brl, kitCents, kitName } from '@/lib/pricing';
-import { PHOTOS } from '@/lib/media';
+import { PHOTOS, PLUS_VIDEO } from '@/lib/media';
 import s from '@/app/home.module.css';
 
 const COUNTS = [
@@ -18,6 +18,8 @@ const COUNTS = [
 export default function Offers() {
   const [pets, setPets] = useState(2);
   const [sticky, setSticky] = useState(false);
+  const [plusVideo, setPlusVideo] = useState(false);
+  const plusRef = useRef<HTMLDivElement>(null);
   const rec = Math.min(pets, 3);
   const buyN = pets >= 4 ? 4 : pets;
 
@@ -32,6 +34,18 @@ export default function Offers() {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Vídeo do Plus: só carrega quando a seção aparece, e nunca com "reduzir movimento" ou economia de dados.
+  useEffect(() => {
+    const el = plusRef.current;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!el || reduce || (navigator as any).connection?.saveData || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { setPlusVideo(true); io.disconnect(); }
+    }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
   }, []);
 
   return (
@@ -90,8 +104,12 @@ export default function Offers() {
 
       <section className={`section ${s.plus}`}>
         <div className={`container ${s.plusGrid}`}>
-          <div className={`${s.photo} ${s.plusPhoto}`}>
+          <div ref={plusRef} className={`${s.photo} ${s.plusPhoto}`}>
             <Image src={PHOTOS.plus.src} alt={PHOTOS.plus.alt} fill sizes="(max-width: 960px) 100vw, 560px" />
+            {plusVideo ? (
+              <video className={s.photoVideo} src={PLUS_VIDEO} poster={PHOTOS.plus.src} muted loop playsInline autoPlay preload="auto"
+                aria-hidden="true" onError={() => setPlusVideo(false)} />
+            ) : null}
             <div className={s.plusRadar} aria-hidden="true">
               <div className={s.radar} />
               <span className={s.ring} /><span className={s.ring} /><span className={s.ring} />

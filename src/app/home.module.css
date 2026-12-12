@@ -127,6 +127,7 @@
 .plusGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: center; }
 .photo { position: relative; overflow: hidden; border-radius: 24px; background: #2a2560; }
 .photo img { object-fit: cover; }
+.photoVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .plusPhoto { aspect-ratio: 5 / 4; }
 .plusRadar { position: absolute; right: 16px; bottom: 16px; width: 120px; height: 90px; border-radius: 16px; overflow: hidden; display: flex; align-items: center; justify-content: center;
   background: rgba(21, 18, 63, 0.82); box-shadow: inset 0 0 0 1px rgba(45, 212, 168, 0.35); backdrop-filter: blur(6px); }

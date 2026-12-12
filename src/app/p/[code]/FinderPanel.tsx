@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
-type Props = { code: string; petName: string; hasWhatsapp: boolean; scanId: string | null };
+type Props = { code: string; petName: string; hasWhatsapp: boolean; tutorName?: string | null; coName?: string | null; scanId: string | null };
 
-export default function FinderPanel({ code, petName, hasWhatsapp, scanId }: Props) {
+export default function FinderPanel({ code, petName, hasWhatsapp, tutorName, coName, scanId }: Props) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -33,9 +33,9 @@ export default function FinderPanel({ code, petName, hasWhatsapp, scanId }: Prop
     );
   }
 
-  async function openWhatsapp() {
+  async function openWhatsapp(second = false) {
     setError(null);
-    const { data, error } = await supabase.rpc('get_contact_whatsapp', { _code: code });
+    const { data, error } = await supabase.rpc(second ? 'get_co_contact_whatsapp' : 'get_contact_whatsapp', { _code: code });
     const digits = typeof data === 'string' ? data : '';
     if (error || !digits) {
       setError('Não foi possível abrir o WhatsApp do tutor. Deixe seu contato abaixo.');
@@ -87,8 +87,14 @@ export default function FinderPanel({ code, petName, hasWhatsapp, scanId }: Prop
         ) : null}
 
         {hasWhatsapp ? (
-          <button type="button" className="btn btn-mint btn-block" onClick={openWhatsapp}>
-            Chamar o tutor no WhatsApp
+          <button type="button" className="btn btn-mint btn-block" onClick={() => openWhatsapp()}>
+            {coName && tutorName ? `Chamar ${tutorName} no WhatsApp` : 'Chamar o tutor no WhatsApp'}
+          </button>
+        ) : null}
+
+        {coName ? (
+          <button type="button" className="btn btn-outline btn-block" onClick={() => openWhatsapp(true)}>
+            Chamar {coName} no WhatsApp
           </button>
         ) : null}
 

@@ -26,7 +26,7 @@ export default async function AssinarPage({ searchParams }: { searchParams: Prom
         <span className="eyebrow">Plano Plus</span>
         <h1>Mais avisos, mais rápido.</h1>
         <p className="muted">
-          Aviso na hora quando qualquer tag da casa é escaneada, Modo pet perdido e uma tag de reposição por ano. Um Plus
+          Aviso na hora quando qualquer tag da casa é escaneada, carteirinha de saúde com lembrete de vacinas, um segundo tutor recebendo os avisos e Modo pet perdido. Um Plus
           só cobre todos os seus pets. A tag continua funcionando para sempre, mesmo sem o Plus.
         </p>
         <SubscribePanel initial={sub ?? null} email={user.email ?? ''} returned={sp.retorno === '1'} petCount={petCount ?? 0} />

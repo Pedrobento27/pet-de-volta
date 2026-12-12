@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { MAX_TAGS, brl, kitCents, kitName, kitSavings } from '@/lib/pricing';
+import { MAX_TAGS, brl, firstChargeDate, kitCents, kitName, kitSavings, plusCents, type PlusOffer } from '@/lib/pricing';
 
 const two: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 };
 const cepRow: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12 };
@@ -29,6 +29,8 @@ export default function BuyForm({ initialQty = 1 }: { initialQty?: number }) {
     name: '', email: '', whatsapp: '',
     cep: '', street: '', number: '', complement: '', district: '', city: '', uf: '',
   });
+  const [plusOptIn, setPlusOptIn] = useState(false); // desmarcado por padrão (CDC)
+  const [plusOffer, setPlusOffer] = useState<PlusOffer>('mensal');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
@@ -65,7 +67,7 @@ export default function BuyForm({ initialQty = 1 }: { initialQty?: number }) {
           apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
           ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
         },
-        body: JSON.stringify({ ...f, quantity: qty, petNames: names.slice(0, qty) }),
+        body: JSON.stringify({ ...f, quantity: qty, petNames: names.slice(0, qty), plusOptIn, plusOffer }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.init_point) throw new Error(data.error || 'Não foi possível abrir o pagamento.');
@@ -141,6 +143,35 @@ export default function BuyForm({ initialQty = 1 }: { initialQty?: number }) {
           </span>
         </span>
         <strong style={{ fontSize: '1.4rem', color: 'var(--indigo)', whiteSpace: 'nowrap' }}>{brl(kitCents(qty))}</strong>
+      </div>
+
+      <div className="card" style={{ display: 'grid', gap: 10, marginTop: 8, borderColor: plusOptIn ? 'var(--indigo)' : undefined }}>
+        <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', fontWeight: 400 }}>
+          <input type="checkbox" checked={plusOptIn} onChange={(e) => setPlusOptIn(e.target.checked)}
+            style={{ width: 20, height: 20, minHeight: 0, marginTop: 2, flex: '0 0 auto' }} />
+          <span>
+            <strong>Continuar com o Plus depois dos 3 meses grátis</strong>
+            <br />
+            <span className="muted small" suppressHydrationWarning>
+              {brl(plusCents(plusOffer, qty))}{plusOffer === 'anual' ? '/ano' : '/mês'} para {qty >= 4 ? '4 ou mais pets' : qty === 1 ? '1 pet' : `${qty} pets`},
+              primeira cobrança por volta de {firstChargeDate().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}.
+              Nada é cobrado agora, avisamos 7 dias antes e você cancela quando quiser. Inclui carteirinha de saúde e segundo tutor.
+            </span>
+          </span>
+        </label>
+        {plusOptIn ? (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }} role="group" aria-label="Forma de cobrança do Plus">
+            {(['mensal', 'anual'] as const).map((o) => (
+              <button key={o} type="button" aria-pressed={plusOffer === o} style={{ ...optStyle(plusOffer === o), minHeight: 52, padding: '8px 6px' }} onClick={() => setPlusOffer(o)}>
+                <strong style={{ fontSize: '0.95rem' }}>{o === 'mensal' ? 'Mensal' : 'Anual'}</strong>
+                <span className="muted small">{brl(plusCents(o, qty))}{o === 'anual' ? '/ano · 2 meses grátis' : '/mês'}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {plusOptIn ? (
+          <p className="muted small" style={{ margin: 0 }}>Depois do pagamento, você autoriza o cartão no Mercado Pago em um passo rápido.</p>
+        ) : null}
       </div>
 
       <button className="btn btn-mint btn-block btn-lg" data-mp-checkout-cta="checkout-pro" disabled={busy}>

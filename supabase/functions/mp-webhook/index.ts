@@ -11,48 +11,37 @@ const kitLabel = (n: number) => (n === 1 ? 'sua Tag Pet de Volta' : n === 2 ? 's
 const namesOf = (o: any) => (Array.isArray(o.pet_names) ? o.pet_names.filter(Boolean) : o.engraving_name ? [o.engraving_name] : []);
 
 // Mesmo catálogo e mesma sincronização da função "subscription" (manter os dois iguais).
-// Plus por faixa de pets: mensal R$ 3,90 / 5,90 / 7,90 / 9,90 · anual (10 meses) R$ 38,90 / 58,90 / 78,90 / 98,90.
+// Plus por faixa de pets (1, 2, 3, 4+): mensal R$ 5,90 / 7,90 / 9,90 / 11,90 · anual (10 meses) R$ 58,90 / 78,90 / 98,90 / 118,90.
 const PLUS_PRICES = {
-  mensal: { frequency: 1, amounts: [3.9, 5.9, 7.9, 9.9] },
-  anual: { frequency: 12, amounts: [38.9, 58.9, 78.9, 98.9] },
+  mensal: { frequency: 1, amounts: [5.9, 7.9, 9.9, 11.9] },
+  anual: { frequency: 12, amounts: [58.9, 78.9, 98.9, 118.9] },
 } as const;
+// Tabelas anteriores: assinaturas já criadas com elas continuam válidas.
+const OLD_AMOUNTS = { mensal: [[3.9, 5.9, 7.9, 9.9], [6.9]], anual: [[38.9, 58.9, 78.9, 98.9], [59.9]] } as const;
 type Offer = keyof typeof PLUS_PRICES;
 const petsLabel = (n: number) => (n >= 4 ? '4 ou mais pets' : n === 1 ? '1 pet' : `${n} pets`);
 function plusTerms(offer: Offer, pets: number) {
   const p = PLUS_PRICES[offer];
   return { reason: `Pet de Volta Plus — ${offer} · ${petsLabel(pets)}`, amount: p.amounts[pets - 1], frequency: p.frequency };
 }
-// Referência: plus:{user}:{oferta}:{pets}:{ts}. A antiga (sem pets) usava os preços de lançamento.
-const LEGACY = { mensal: 6.9, anual: 59.9 } as const;
+function amountAccepted(offer: Offer, pets: number, amount: number) {
+  if (PLUS_PRICES[offer].amounts[pets - 1] === amount) return true;
+  return OLD_AMOUNTS[offer].some((table) => (table.length === 1 ? table[0] : table[pets - 1]) === amount);
+}
+// Referências: plus:{user}:{oferta}:{pets}:{ts} (assinatura pelo painel) ou plusorder:{pedido}:{oferta}:{pets}:{ts} (na compra).
 function parseRef(ref: string) {
-  const m = /^plus:([0-9a-f-]{36}):(mensal|anual):(?:([1-4]):)?\d+$/.exec(ref);
+  const m = /^(plus|plusorder):([0-9a-f-]{36}):(mensal|anual):(?:([1-4]):)?\d+$/.exec(ref);
   if (!m) return null;
-  const offer = m[2] as Offer;
-  const pets = m[3] ? Number(m[3]) : 1;
-  const t = plusTerms(offer, pets);
-  return { userId: m[1], offer, pets, amount: m[3] ? t.amount : LEGACY[offer], frequency: t.frequency };
+  return { kind: m[1] === 'plus' ? 'user' : 'order', id: m[2], offer: m[3] as Offer, pets: m[4] ? Number(m[4]) : 1 } as const;
 }
 
-async function syncPreapproval(db: any, token: string, preapprovalId: string) {
-  const r = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(preapprovalId)}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!r.ok) return { ok: false, status: r.status };
-  const pa = await r.json();
-  const ref = parseRef(String(pa.external_reference ?? ''));
-  if (!ref) return { ok: false, reason: 'external_reference' };
-  const { userId, offer, pets } = ref;
-  const o = ref;
-  const ar = pa.auto_recurring ?? {};
-  if (Number(ar.transaction_amount) !== o.amount || ar.currency_id !== 'BRL' || Number(ar.frequency) !== o.frequency) {
-    return { ok: false, reason: 'termos divergentes' };
-  }
-
+// Aplica no banco o estado de uma assinatura lida da API do Mercado Pago (fonte da verdade).
+async function applyToUser(db: any, userId: string, pa: any, offer: Offer, pets: number, amount: number) {
   const { data: sub } = await db.from('subscriptions').select('*').eq('user_id', userId).maybeSingle();
+  // Só aplica a assinatura ligada ao tutor (ou uma nova pendente que ele acabou de criar).
   if (sub?.provider_subscription_id && sub.provider_subscription_id !== pa.id && sub.mp_status === 'authorized' && pa.status !== 'authorized') {
     return { ok: true, ignored: 'outra assinatura vigente' };
   }
-
   const next = pa.next_payment_date ? new Date(pa.next_payment_date).toISOString() : null;
   const trialEnd = sub?.trial_ends_at ? new Date(sub.trial_ends_at).getTime() : 0;
   const periodEnd = next ? new Date(Math.max(new Date(next).getTime(), trialEnd)).toISOString() : sub?.current_period_end ?? null;
@@ -65,19 +54,53 @@ async function syncPreapproval(db: any, token: string, preapprovalId: string) {
     next_payment_at: next,
   };
   if (pa.status === 'authorized') {
-    Object.assign(update, { status: 'ativa', plan: offer, pets, amount_cents: Math.round(o.amount * 100), pending_plan: null, pending_pets: null, current_period_end: periodEnd });
+    Object.assign(update, { status: 'ativa', plan: offer, pets, amount_cents: Math.round(amount * 100), pending_plan: null, pending_pets: null, current_period_end: periodEnd });
   } else if (pa.status === 'paused') {
     Object.assign(update, { status: 'pausada' });
   } else if (pa.status === 'cancelled' || pa.status === 'canceled') {
     Object.assign(update, { status: 'cancelada', pending_plan: null, pending_pets: null });
   } else {
-    update.pending_plan = offer;
+    update.pending_plan = offer; // pending: aguardando o tutor concluir no Mercado Pago
     update.pending_pets = pets;
   }
-
   if (sub) await db.from('subscriptions').update(update).eq('user_id', userId);
   else await db.from('subscriptions').insert({ user_id: userId, plan: 'basico', status: 'expirada', ...update });
   return { ok: true, status: pa.status };
+}
+
+async function syncPreapproval(db: any, token: string, preapprovalId: string) {
+  const r = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(preapprovalId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!r.ok) return { ok: false, status: r.status };
+  const pa = await r.json();
+  const ref = parseRef(String(pa.external_reference ?? ''));
+  if (!ref) return { ok: false, reason: 'external_reference' };
+  const ar = pa.auto_recurring ?? {};
+  const amount = Number(ar.transaction_amount);
+  if (!amountAccepted(ref.offer, ref.pets, amount) || ar.currency_id !== 'BRL' || Number(ar.frequency) !== PLUS_PRICES[ref.offer].frequency) {
+    return { ok: false, reason: 'termos divergentes' };
+  }
+
+  if (ref.kind === 'user') return applyToUser(db, ref.id, pa, ref.offer, ref.pets, amount);
+
+  // Assinatura feita na compra: guarda no pedido e liga à conta quando ela existir.
+  const { data: order } = await db.from('orders').select('id, buyer_user_id, buyer_email, plus_linked_user, preapproval_id').eq('id', ref.id).maybeSingle();
+  if (!order) return { ok: false, reason: 'pedido' };
+  if (order.preapproval_id && order.preapproval_id !== pa.id && pa.status !== 'authorized') return { ok: true, ignored: 'outra assinatura do pedido' };
+  await db.from('orders').update({ preapproval_id: pa.id, preapproval_status: pa.status }).eq('id', order.id);
+
+  let userId: string | null = order.plus_linked_user ?? order.buyer_user_id ?? null;
+  if (!userId && order.buyer_email) {
+    const { data: prof } = await db.from('profiles').select('id').ilike('email', order.buyer_email).limit(1).maybeSingle();
+    userId = prof?.id ?? null;
+  }
+  if (!userId) return { ok: true, status: pa.status, linked: false };
+  if (pa.status === 'authorized' && !order.plus_linked_user) {
+    await db.rpc('link_order_plus', { _order_id: order.id, _user: userId });
+    return { ok: true, status: pa.status, linked: true };
+  }
+  return applyToUser(db, userId, pa, ref.offer, ref.pets, amount);
 }
 
 const enc = new TextEncoder();
@@ -131,7 +154,10 @@ async function sendEmails(order: any, paymentId: string) {
     'Recebemos seu pagamento. Agora é gravar e enviar.',
     `<p style="margin:0 0 16px;">Oi, ${esc(first)}! Recebemos o pagamento de <strong>${esc(kitLabel(order.quantity ?? 1))}</strong>. Agora ${(order.quantity ?? 1) > 1 ? 'as tags vão' : 'ela vai'} ser gravada${(order.quantity ?? 1) > 1 ? 's' : ''} a laser e enviada${(order.quantity ?? 1) > 1 ? 's' : ''} para:</p>` +
       box([esc(endereco)]) +
-      `<p style="margin:0 0 16px;">Quando chegar, escaneie cada QR Code com a câmera do celular para ativar e cadastrar seu pet. Os <strong>3 meses do Plus</strong> começam a contar na ativação.</p>` +
+      `<p style="margin:0 0 16px;">Quando chegar, escaneie cada QR Code com a câmera do celular para ativar e cadastrar seu pet. ${order.plus_opt_in ? 'Os <strong>3 meses grátis do Plus</strong> já estão garantidos para a casa toda.' : 'Os <strong>3 meses do Plus</strong> começam a contar na ativação.'}</p>` +
+      (order.plus_opt_in && order.preapproval_status !== 'authorized'
+        ? `<p style="margin:0 0 16px;">Você escolheu continuar com o Plus depois dos 3 meses grátis. Falta só autorizar o cartão: <a href="${SITE}/comprar/obrigado?pedido=${order.id}" style="font-weight:600;">concluir a autorização</a>. Nada é cobrado agora.</p>`
+        : '') +
       `<p style="margin:0; font-size:13px; color:#5B6275;">Valor pago: ${brl(order.amount_cents)} · Frete grátis · Pagamento ${esc(paymentId)}</p>`,
     'Você recebeu este e-mail porque fez uma compra em petdevolta.app.',
   );
@@ -144,6 +170,7 @@ async function sendEmails(order: any, paymentId: string) {
       `<strong>E-mail:</strong> ${esc(order.buyer_email)}`,
       `<strong>WhatsApp:</strong> ${esc(order.buyer_whatsapp)}`,
       `<strong>Tags:</strong> ${order.quantity ?? 1}`,
+      order.plus_opt_in ? `<strong>Plus depois do grátis:</strong> escolheu continuar (${esc(order.plus_offer ?? 'mensal')})` : '',
       namesOf(order).length ? `<strong>Gravar:</strong> ${esc(namesOf(order).join(', '))}` : '',
       `<strong>Entrega:</strong> ${esc(endereco)}`,
       `<strong>Valor:</strong> ${brl(order.amount_cents)} · pagamento ${esc(paymentId)}`,

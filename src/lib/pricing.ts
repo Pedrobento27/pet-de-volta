@@ -28,12 +28,31 @@ export const KITS = [1, 2, 3].map((n) => ({
   save: kitSavings(n) > 0 ? `Você economiza ${brl(kitSavings(n))}` : '',
 }));
 
-// Plus por faixa de pets (1, 2, 3, 4 ou mais). Anual = 10 meses.
+// Plus por faixa de pets (1, 2, 3, 4 ou mais). Anual = 10 meses. Um Plus só para a casa toda.
 export const PLUS_TIERS = [
-  { pets: 1, label: '1 pet', mensal: 390, anual: 3890 },
-  { pets: 2, label: '2 pets', mensal: 590, anual: 5890 },
-  { pets: 3, label: '3 pets', mensal: 790, anual: 7890 },
-  { pets: 4, label: '4 ou mais', mensal: 990, anual: 9890 },
+  { pets: 1, label: '1 pet', mensal: 590, anual: 5890 },
+  { pets: 2, label: '2 pets', mensal: 790, anual: 7890 },
+  { pets: 3, label: '3 pets', mensal: 990, anual: 9890 },
+  { pets: 4, label: '4 ou mais', mensal: 1190, anual: 11890 },
 ];
 
 export const tierFor = (pets: number) => PLUS_TIERS[Math.min(Math.max(pets, 1), 4) - 1];
+
+export type PlusOffer = 'mensal' | 'anual';
+export const plusCents = (offer: PlusOffer, pets: number) => tierFor(pets)[offer];
+
+// Primeira cobrança de um Plus pré-aprovado na compra: depois dos 3 meses grátis
+// (mesma conta da função "subscription": pagamento + 3 meses + 10 dias de folga para o envio).
+export function firstChargeDate(from = new Date()) {
+  const d = new Date(from);
+  d.setMonth(d.getMonth() + 3);
+  d.setDate(d.getDate() + 10);
+  return d;
+}
+
+export const PLUS_BENEFITS = [
+  'Aviso na hora quando alguém escaneia a tag, com a localização',
+  'Carteirinha de saúde com lembrete de vacinas e vermífugo',
+  'Segundo tutor recebendo os avisos e no botão de WhatsApp',
+  'Histórico completo de leituras',
+];

@@ -53,6 +53,10 @@ export default async function PetPage({ params }: { params: Promise<{ code: stri
     );
   }
 
+  // Segundo tutor (Plus): só o primeiro nome e se tem WhatsApp. O número nunca vem para a página.
+  const { data: coData } = await supabase.rpc('get_co_tutor', { _code: code });
+  const co = Array.isArray(coData) ? coData[0] : coData;
+
   const details = [SPECIES_LABEL[pet.species] ?? null, pet.breed, pet.color].filter(Boolean).join(' · ');
 
   return (
@@ -74,7 +78,8 @@ export default async function PetPage({ params }: { params: Promise<{ code: stri
             <p className="muted" style={{ marginTop: 8 }}>{pet.health_notes}</p>
           </div>
         ) : null}
-        <FinderPanel code={code} petName={pet.pet_name} hasWhatsapp={!!pet.has_whatsapp} scanId={(scanId as string) ?? null} />
+        <FinderPanel code={code} petName={pet.pet_name} hasWhatsapp={!!pet.has_whatsapp} tutorName={pet.tutor_first_name ?? null}
+          coName={co?.has_whatsapp ? co.first_name ?? null : null} scanId={(scanId as string) ?? null} />
         <p className="muted small mt">
           Obrigado por ajudar {pet.pet_name} a voltar para casa. Nunca pague recompensa antes de ver o animal.
         </p>

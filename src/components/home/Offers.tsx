@@ -102,7 +102,7 @@ export default function Offers() {
           <div className={s.plusCopy}>
             <span className={s.plusEyebrow}>Plano Plus</span>
             <h2>Uma assinatura protege todos os pets da casa.</h2>
-            <p>Um Plus só para a casa, e quanto mais pets, menos você paga por cada um. Aviso na hora quando qualquer tag for escaneada, Modo pet perdido e uma tag de reposição por ano.</p>
+            <p>Um Plus só para a casa, e quanto mais pets, menos você paga por cada um. Aviso na hora quando qualquer tag for escaneada, carteirinha de saúde com lembrete de vacinas, um segundo tutor recebendo os avisos e Modo pet perdido.</p>
             <div className={s.tiers}>
               {PLUS_TIERS.map((t) => (
                 <div key={t.pets} className={`${s.tier} ${t.pets === pets ? s.tierOn : ''}`}>
@@ -112,7 +112,7 @@ export default function Offers() {
                 </div>
               ))}
             </div>
-            <p>No anual você ganha 2 meses: a partir de <strong style={{ color: '#fff' }}>{brl(PLUS_TIERS[0].anual)}/ano</strong>. Menos que um café por mês.</p>
+            <p>No anual você ganha 2 meses: a partir de <strong style={{ color: '#fff' }}>{brl(PLUS_TIERS[0].anual)}/ano</strong>, menos de R$ 5 por mês.</p>
             <p className={s.plusNote}>Os 3 primeiros meses já vêm em qualquer kit. Sem o Plus, a tag continua funcionando para sempre.</p>
           </div>
         </div>

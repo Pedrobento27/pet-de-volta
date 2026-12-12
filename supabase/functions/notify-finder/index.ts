@@ -132,10 +132,18 @@ Deno.serve(async (req) => {
     codigo: tag?.code ?? '',
   });
 
+  // Plus: o segundo tutor também recebe o aviso.
+  const recipients = [to];
+  const { data: plus } = await db.rpc('plus_active', { _user: pet.owner_id });
+  if (plus === true) {
+    const { data: co } = await db.from('co_tutors').select('email').eq('owner_id', pet.owner_id).maybeSingle();
+    if (co?.email && co.email.toLowerCase() !== to.toLowerCase()) recipients.push(co.email);
+  }
+
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `finder-${id}` },
-    body: JSON.stringify({ from: FROM, to: [to], reply_to: REPLY_TO, subject: email.subject, html: email.html, text: email.text }),
+    body: JSON.stringify({ from: FROM, to: recipients, reply_to: REPLY_TO, subject: email.subject, html: email.html, text: email.text }),
   });
 
   if (!res.ok) {

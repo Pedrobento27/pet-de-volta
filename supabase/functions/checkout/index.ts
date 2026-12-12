@@ -52,6 +52,9 @@ Deno.serve(async (req) => {
   const rawNames = Array.isArray(b.petNames) ? b.petNames : [b.petName];
   const petNames = Array.from({ length: quantity }, (_, i) => clean(rawNames[i], 20));
   const amountCents = kitCents(quantity);
+  // Plus pré-aprovado na compra: só quando a pessoa marca a opção (vem desmarcada).
+  const plusOptIn = b.plusOptIn === true;
+  const plusOffer = b.plusOffer === 'anual' ? 'anual' : 'mensal';
   const cep = String(b.cep ?? '').replace(/\D/g, '');
   const street = clean(b.street, 120);
   const number = clean(b.number, 20);
@@ -89,6 +92,9 @@ Deno.serve(async (req) => {
       pet_names: petNames.some(Boolean) ? petNames : null,
       quantity,
       amount_cents: amountCents,
+      plus_opt_in: plusOptIn,
+      plus_offer: plusOptIn ? plusOffer : null,
+      plus_pets: plusOptIn ? Math.min(quantity, 4) : null,
       status: 'pendente',
       payment_provider: 'mercadopago',
       shipping: { cep, street, number, complement, district, city, uf, metodo: 'frete_gratis' },

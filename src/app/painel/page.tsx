@@ -33,6 +33,34 @@ async function toggleLost(formData: FormData) {
   revalidatePath('/painel');
 }
 
+async function saveCoTutor(formData: FormData) {
+  'use server';
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect('/entrar?next=/painel');
+  const fullName = String(formData.get('co_name') ?? '').trim().slice(0, 80);
+  const email = String(formData.get('co_email') ?? '').trim().toLowerCase().slice(0, 120);
+  let whatsapp = String(formData.get('co_whatsapp') ?? '').replace(/\D/g, '');
+  if (fullName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) redirect('/painel?cotutor=erro#segundo-tutor');
+  if (whatsapp && !/^\d{10,13}$/.test(whatsapp)) redirect('/painel?cotutor=erro#segundo-tutor');
+  // O RLS só aceita gravar com o Plus ativo.
+  const { error } = await supabase.from('co_tutors').upsert(
+    { owner_id: user.id, full_name: fullName, email, whatsapp: whatsapp || null, updated_at: new Date().toISOString() },
+    { onConflict: 'owner_id' },
+  );
+  revalidatePath('/painel');
+  redirect(`/painel?cotutor=${error ? 'erro' : 'ok'}#segundo-tutor`);
+}
+
+async function removeCoTutor() {
+  'use server';
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect('/entrar?next=/painel');
+  await supabase.from('co_tutors').delete().eq('owner_id', user.id);
+  revalidatePath('/painel');
+}
+
 function formatPhone(digits: string) {
   if (!digits) return '';
   if (digits.length === 11) return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
@@ -40,12 +68,13 @@ function formatPhone(digits: string) {
   return digits;
 }
 
-export default async function PainelPage() {
+export default async function PainelPage({ searchParams }: { searchParams: Promise<{ cotutor?: string }> }) {
+  const sp = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/entrar?next=/painel');
 
-  const [{ data: profile }, { data: tags }, { data: sub }, { data: messages }, { data: scans }] = await Promise.all([
+  const [{ data: profile }, { data: tags }, { data: sub }, { data: messages }, { data: scans }, { data: plusActive }, { data: coTutor }] = await Promise.all([
     supabase.from('profiles').select('full_name, whatsapp, role').eq('id', user.id).maybeSingle(),
     supabase
       .from('tags')
@@ -65,7 +94,12 @@ export default async function PainelPage() {
       .eq('tag.owner_id', user.id)
       .order('scanned_at', { ascending: false })
       .limit(15),
+    supabase.rpc('my_plus_active'),
+    supabase.from('co_tutors').select('full_name, email, whatsapp').eq('owner_id', user.id).maybeSingle(),
   ]);
+  const plus = plusActive === true;
+  // No Básico, o histórico mostra só as 3 leituras mais recentes.
+  const shownScans = plus ? scans : (scans ?? []).slice(0, 3);
 
   const fmtDate = (d: string) => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
   const now = Date.now();
@@ -126,6 +160,7 @@ export default async function PainelPage() {
                     </p>
                     <div className="row">
                       <Link className="btn btn-outline" href={`/p/${t.code}`}>Ver página</Link>
+                      {t.pet ? <Link className="btn btn-outline" href={`/painel/pet/${t.pet.id}/saude`}>Carteirinha de saúde</Link> : null}
                       {t.pet ? (
                         <form action={toggleLost}>
                           <input type="hidden" name="pet_id" value={t.pet.id} />
@@ -169,13 +204,13 @@ export default async function PainelPage() {
             {!(subscribed || inTrial || paidUntil) ? <Link href="/assinar" className="small">Receber aviso na hora com o Plus</Link> : null}
           </div>
           <p className="muted small">Cada vez que alguém lê o QR da tag com o celular.</p>
-          {scans && scans.length > 0 ? (
+          {shownScans && shownScans.length > 0 ? (
             <table>
               <thead>
                 <tr><th>Quando</th><th>Pet</th><th>Tag</th><th>Local</th></tr>
               </thead>
               <tbody>
-                {scans.map((sc: any) => (
+                {shownScans.map((sc: any) => (
                   <tr key={sc.id}>
                     <td>{new Date(sc.scanned_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
                     <td>{sc.pet?.name ?? '—'}</td>
@@ -191,6 +226,43 @@ export default async function PainelPage() {
             </table>
           ) : (
             <p className="muted">Nenhum escaneamento ainda.</p>
+          )}
+          {!plus && (scans?.length ?? 0) > 3 ? (
+            <p className="muted small" style={{ marginBottom: 0 }}>No plano Básico aparecem as 3 leituras mais recentes. <Link href="/assinar">Com o Plus</Link> você vê o histórico completo.</p>
+          ) : null}
+        </div>
+
+        <div className="card mt" id="segundo-tutor">
+          <div className="row space-between">
+            <h3 style={{ margin: 0 }}>Segundo tutor</h3>
+            {!plus ? <span className="badge">Plus</span> : null}
+          </div>
+          <p className="muted small">
+            Alguém da casa que também recebe os avisos por e-mail e aparece como segundo botão de WhatsApp na página do pet. O número nunca
+            aparece escrito.
+          </p>
+          {sp.cotutor === 'ok' ? <div className="alert alert-ok">Segundo tutor salvo.</div> : null}
+          {sp.cotutor === 'erro' ? <div className="alert alert-error">Confira o nome, o e-mail e o WhatsApp (com DDD).</div> : null}
+          {plus ? (
+            <>
+              <form className="form" action={saveCoTutor}>
+                <div className="grid grid-2">
+                  <label>Nome<input name="co_name" required minLength={2} maxLength={80} defaultValue={coTutor?.full_name ?? ''} /></label>
+                  <label>E-mail<input name="co_email" type="email" required maxLength={120} defaultValue={coTutor?.email ?? ''} /></label>
+                </div>
+                <label>WhatsApp com DDD <span className="muted small">(opcional)</span>
+                  <input name="co_whatsapp" inputMode="tel" placeholder="(31) 99999-9999" defaultValue={formatPhone(coTutor?.whatsapp ?? '')} />
+                </label>
+                <button className="btn btn-primary">{coTutor ? 'Atualizar' : 'Adicionar segundo tutor'}</button>
+              </form>
+              {coTutor ? (
+                <form action={removeCoTutor} className="mt">
+                  <button className="btn btn-outline btn-sm">Remover segundo tutor</button>
+                </form>
+              ) : null}
+            </>
+          ) : (
+            <Link href="/assinar" className="btn btn-outline">Ativar com o Plus</Link>
           )}
         </div>
 

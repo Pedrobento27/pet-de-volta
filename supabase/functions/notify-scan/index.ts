@@ -70,12 +70,16 @@ Deno.serve(async (req) => {
   const apiKey = Deno.env.get('RESEND_API_KEY');
   if (!apiKey) return new Response('RESEND_API_KEY ausente', { status: 500 });
 
-  const [{ data: owner }, { data: tag }] = await Promise.all([
+  const [{ data: owner }, { data: tag }, { data: co }] = await Promise.all([
     db.auth.admin.getUserById(pet.owner_id),
     db.from('tags').select('code').eq('id', scan.tag_id).maybeSingle(),
+    db.from('co_tutors').select('email').eq('owner_id', pet.owner_id).maybeSingle(),
   ]);
   const to = owner?.user?.email;
   if (!to) return Response.json({ skipped: 'no email' });
+  // Plus: o segundo tutor também recebe o aviso.
+  const recipients = [to];
+  if (co?.email && co.email.toLowerCase() !== to.toLowerCase()) recipients.push(co.email);
 
   // Marca antes de enviar para que escaneamentos simultâneos não gerem e-mails duplicados.
   await db.from('scans').update({ emailed_at: new Date().toISOString() }).eq('id', id);
@@ -87,7 +91,7 @@ Deno.serve(async (req) => {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `scan-${id}` },
-    body: JSON.stringify({ from: FROM, to: [to], reply_to: REPLY_TO, subject: email.subject, html: email.html, text: email.text }),
+    body: JSON.stringify({ from: FROM, to: recipients, reply_to: REPLY_TO, subject: email.subject, html: email.html, text: email.text }),
   });
   if (!res.ok) {
     await db.from('scans').update({ emailed_at: null }).eq('id', id);

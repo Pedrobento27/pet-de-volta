@@ -1,19 +1,21 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
+import PlusAuthorize from './PlusAuthorize';
 
 export const metadata = { title: 'Seu pedido — Pet de Volta' };
 export const dynamic = 'force-dynamic';
 
-export default async function ObrigadoPage({ searchParams }: { searchParams: Promise<{ pedido?: string; retorno?: string }> }) {
+export default async function ObrigadoPage({ searchParams }: { searchParams: Promise<{ pedido?: string; retorno?: string; assinatura?: string }> }) {
   const sp = await searchParams;
   const id = /^[0-9a-f-]{36}$/i.test(sp.pedido ?? '') ? sp.pedido! : null;
 
   let status: string | null = null;
   let firstName = '';
+  let row: any = null;
   if (id) {
     const supabase = await createClient();
     const { data } = await supabase.rpc('get_order_status', { _id: id });
-    const row = Array.isArray(data) ? data[0] : data;
+    row = Array.isArray(data) ? data[0] : data;
     status = row?.status ?? null;
     firstName = row?.buyer_first_name ?? '';
   }
@@ -42,6 +44,16 @@ export default async function ObrigadoPage({ searchParams }: { searchParams: Pro
               <li>Quando chegar, escaneie o QR Code com a câmera do celular.</li>
               <li>Cadastre seu pet. Os 3 meses do Plus começam na ativação.</li>
             </ol>
+            {row?.plus_opt_in ? (
+              <PlusAuthorize
+                orderId={id}
+                offer={row.plus_offer === 'anual' ? 'anual' : 'mensal'}
+                pets={Number(row.plus_pets ?? 1)}
+                startAt={row.plus_start_at ?? null}
+                status={row.preapproval_status ?? null}
+                returning={sp.assinatura === '1'}
+              />
+            ) : null}
             <Link href="/" className="btn btn-primary mt">Voltar para o início</Link>
           </>
         ) : cancelled ? (

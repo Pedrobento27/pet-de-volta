@@ -40,7 +40,7 @@ async function saveCoTutor(formData: FormData) {
   if (!user) redirect('/entrar?next=/painel');
   const fullName = String(formData.get('co_name') ?? '').trim().slice(0, 80);
   const email = String(formData.get('co_email') ?? '').trim().toLowerCase().slice(0, 120);
-  let whatsapp = String(formData.get('co_whatsapp') ?? '').replace(/\D/g, '');
+  const whatsapp = String(formData.get('co_whatsapp') ?? '').replace(/\D/g, '');
   if (fullName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) redirect('/painel?cotutor=erro#segundo-tutor');
   if (whatsapp && !/^\d{10,13}$/.test(whatsapp)) redirect('/painel?cotutor=erro#segundo-tutor');
   // O RLS só aceita gravar com o Plus ativo.

@@ -185,3 +185,11 @@
   .ring { opacity: 0.4; transform: scale(2); }
   .shine::after { display: none; }
 }
+
+/* O problema: lista simples, sem numeração */
+.painList { margin-top: 32px; display: grid; }
+.painItem { display: grid; grid-template-columns: minmax(180px, 280px) 1fr; gap: 24px; padding: 20px 0; border-top: 1px solid var(--border); align-items: baseline; }
+.painItem:last-child { border-bottom: 1px solid var(--border); }
+.painItem h3 { color: var(--navy-deep); font-size: 1.15rem; margin: 0; }
+.painItem p { margin: 0; max-width: 60ch; }
+@media (max-width: 720px) { .painItem { grid-template-columns: 1fr; gap: 6px; } }

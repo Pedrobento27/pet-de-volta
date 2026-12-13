@@ -21,7 +21,7 @@ const LASER = Array.from({ length: 81 }, (_, i) => {
   return { on, d: `${(y * 9 + (y % 2 ? 8 - x : x)) * 40}ms` };
 });
 
-const TICKER = ['Sem aplicativo', 'Aviso pelo WhatsApp', 'Gravação a laser', 'Telefone protegido', 'Localização em 1 toque', 'Funciona para sempre'];
+const TICKER = ['Sem aplicativo', 'Aviso pelo WhatsApp', 'Gravação a laser', 'Telefone protegido'];
 
 export default function Home() {
   return (
@@ -37,8 +37,8 @@ export default function Home() {
               Seu pet nunca <span className="text-gradient">anda sozinho.</span>
             </h1>
             <p className="hero-lead fade-up" style={{ animationDelay: '160ms' }}>
-              Se ele fugir, quem encontrar escaneia a tag com o celular e te chama no WhatsApp com a localização. Sem
-              aplicativo. Uma tag para cada pet da casa.
+              Se ele fugir, quem encontrar escaneia a tag com o celular e te chama no WhatsApp. Se quiser, também envia
+              onde está. Sem aplicativo. Uma tag para cada pet da casa.
             </p>
             <div className="hero-actions fade-up" style={{ animationDelay: '240ms' }}>
               <a href="#planos" className={`btn btn-mint btn-lg btn-glow ${s.shine}`}>
@@ -66,7 +66,7 @@ export default function Home() {
                 </div>
                 <div className="ps-btn">Chamar o tutor no WhatsApp</div>
                 <div className="ps-btn ps-btn-outline">Enviar minha localização</div>
-                <div className="ps-note">Leva menos de 30 segundos</div>
+                <div className="ps-note">Funciona na câmera do celular</div>
               </div>
             </div>
             <div className={`${s.scanWrap} float`} style={{ animationDelay: '0.5s' }}>
@@ -106,7 +106,7 @@ export default function Home() {
             ['0', 'apps para instalar'],
             ['3', 'passos simples'],
             ['2 min', 'para ativar'],
-            ['30 s', 'para quem achou te avisar'],
+            ['1 tag', 'por pet, com o nome gravado'],
           ].map(([v, l], i) => (
             <Reveal key={l} delay={i * 80} className="stat">
               <div className="stat-value">{v}</div>
@@ -119,23 +119,21 @@ export default function Home() {
       <section className="section section-sand">
         <div className="container">
           <Reveal className="section-head">
-            <span className="eyebrow eyebrow-danger">O problema</span>
-            <h2>Quando um pet foge, <span className="text-danger">cada minuto importa.</span></h2>
+            <h2>Quando um pet foge, cada minuto importa.</h2>
           </Reveal>
-          <div className="grid grid-4 mt-lg">
+          <Reveal className={s.painList}>
             {[
               ['Some em segundos', 'Basta um portão aberto. As primeiras horas são as mais importantes para achar.'],
               ['Quem acha não sabe o que fazer', 'Sem informação, o pet vai para um abrigo ou continua na rua.'],
               ['Plaquinha com telefone falha', 'O número apaga, muda, e muita gente não liga para desconhecido.'],
-              ['Procurar no escuro', 'Sem localização, a família roda o bairro sem saber por onde começar.'],
-            ].map(([t, d], i) => (
-              <Reveal key={t} delay={i * 90} className="card card-pain lift">
-                <span className="pain-num">0{i + 1}</span>
+              ['Procurar no escuro', 'Sem saber onde ele foi visto, a família roda o bairro sem saber por onde começar.'],
+            ].map(([t, d]) => (
+              <div key={t} className={s.painItem}>
                 <h3>{t}</h3>
                 <p className="muted">{d}</p>
-              </Reveal>
+              </div>
             ))}
-          </div>
+          </Reveal>
         </div>
       </section>
 
@@ -194,7 +192,7 @@ export default function Home() {
             </Reveal>
             <div className="grid grid-2 mt">
               {[
-                ['Localização em 1 toque', 'Quem achou envia onde está, sem digitar nada.'],
+                ['Quem achou manda onde está', 'Com um toque, envia o local pelo WhatsApp, sem digitar.'],
                 ['Aviso pelo WhatsApp', 'A conversa abre no app que você já usa.'],
                 ['Sem app para quem achou', 'Funciona em qualquer celular com câmera.'],
                 ['Gravação que não apaga', 'Laser no metal: aguenta chuva, banho e brincadeira.'],
@@ -215,7 +213,7 @@ export default function Home() {
           </div>
           <Reveal className="showcase" delay={120}>
             <TagVisual className="showcase-tag float" />
-            <span className="chip chip-a">Resistente à água</span>
+            <span className="chip chip-a">Gravação a laser no metal</span>
             <span className="chip chip-b">QR sempre legível</span>
           </Reveal>
         </div>
@@ -233,7 +231,7 @@ export default function Home() {
             </div>
             {[
               'Foto e nome do pet para quem achou',
-              'Localização de onde ele está',
+              'Quem achou envia onde está',
               'Telefone protegido',
               'Atualiza sem trocar a tag',
               'Funciona sem aplicativo',

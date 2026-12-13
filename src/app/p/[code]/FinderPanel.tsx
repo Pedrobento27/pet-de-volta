@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
-type Props = { code: string; petName: string; hasWhatsapp: boolean; tutorName?: string | null; coName?: string | null; scanId: string | null };
+type Props = { code: string; petName: string; hasWhatsapp: boolean; tutorName?: string | null; coName?: string | null; scanId: string | null; locationEnabled: boolean };
 
-export default function FinderPanel({ code, petName, hasWhatsapp, tutorName, coName, scanId }: Props) {
+export default function FinderPanel({ code, petName, hasWhatsapp, tutorName, coName, scanId, locationEnabled }: Props) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -72,17 +72,19 @@ export default function FinderPanel({ code, petName, hasWhatsapp, tutorName, coN
   return (
     <div className="card mt" style={{ textAlign: 'left' }}>
       <h3>Encontrou {petName}?</h3>
-      <p className="muted small">Compartilhe sua localização para o tutor saber onde buscar.</p>
+      <p className="muted small">
+        {locationEnabled ? 'Compartilhe sua localização para o tutor saber onde buscar.' : 'Chame o tutor e conte onde você está.'}
+      </p>
 
       <div className="form">
-        {locStatus !== 'ok' ? (
+        {!locationEnabled ? null : locStatus !== 'ok' ? (
           <button type="button" className="btn btn-outline btn-block" onClick={askLocation} disabled={locStatus === 'asking'}>
             {locStatus === 'asking' ? 'Pegando localização…' : 'Compartilhar minha localização'}
           </button>
         ) : (
           <div className="alert alert-ok">Localização pronta para enviar.</div>
         )}
-        {locStatus === 'denied' ? (
+        {locationEnabled && locStatus === 'denied' ? (
           <p className="muted small">Sem localização. Escreva na mensagem onde você está.</p>
         ) : null}
 

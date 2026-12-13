@@ -51,7 +51,8 @@ export function firstChargeDate(from = new Date()) {
 }
 
 export const PLUS_BENEFITS = [
-  'Aviso na hora quando alguém escaneia a tag, com a localização',
+  'Localização de quem achou, enviada com um toque',
+  'Aviso na hora quando alguém escaneia a tag',
   'Carteirinha de saúde com lembrete de vacinas e vermífugo',
   'Segundo tutor recebendo os avisos e no botão de WhatsApp',
   'Histórico completo de leituras',

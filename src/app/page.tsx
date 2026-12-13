@@ -37,7 +37,7 @@ export default function Home() {
               Seu pet nunca <span className="text-gradient">anda sozinho.</span>
             </h1>
             <p className="hero-lead fade-up" style={{ animationDelay: '160ms' }}>
-              Se ele fugir, quem encontrar escaneia a tag com o celular e te chama no WhatsApp. Se quiser, também envia
+              Se ele fugir, quem encontrar escaneia a tag com o celular e te chama no WhatsApp. Com o Plus, também envia
               onde está. Sem aplicativo. Uma tag para cada pet da casa.
             </p>
             <div className="hero-actions fade-up" style={{ animationDelay: '240ms' }}>
@@ -177,7 +177,7 @@ export default function Home() {
                 <span className={s.stepCaption}>-19.9320, -43.9380</span>
               </div>
               <h3>Fique tranquilo</h3>
-              <p>Quem achar escaneia e te chama no WhatsApp, com a localização.</p>
+              <p>Quem achar escaneia e te chama no WhatsApp. Com o Plus, manda também onde está.</p>
             </Reveal>
           </div>
         </div>
@@ -192,7 +192,7 @@ export default function Home() {
             </Reveal>
             <div className="grid grid-2 mt">
               {[
-                ['Quem achou manda onde está', 'Com um toque, envia o local pelo WhatsApp, sem digitar.'],
+                ['Localização de quem achou', 'No Plus, quem achou envia o local pelo WhatsApp com um toque.'],
                 ['Aviso pelo WhatsApp', 'A conversa abre no app que você já usa.'],
                 ['Sem app para quem achou', 'Funciona em qualquer celular com câmera.'],
                 ['Gravação que não apaga', 'Laser no metal: aguenta chuva, banho e brincadeira.'],
@@ -231,7 +231,7 @@ export default function Home() {
             </div>
             {[
               'Foto e nome do pet para quem achou',
-              'Quem achou envia onde está',
+              'Quem achou envia onde está (Plus)',
               'Telefone protegido',
               'Atualiza sem trocar a tag',
               'Funciona sem aplicativo',

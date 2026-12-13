@@ -44,7 +44,7 @@ export default function OpengraphImage() {
             <span style={{ color: '#2DD4A8' }}>anda sozinho.</span>
           </div>
           <div style={{ marginTop: 32, fontSize: 30, color: '#D9D7F5', lineHeight: 1.4 }}>
-            Tag com QR code gravada a laser. Quem encontrar te chama no WhatsApp, com a localização.
+            Tag com QR code gravada a laser. Quem encontrar te chama no WhatsApp.
           </div>
         </div>
 
